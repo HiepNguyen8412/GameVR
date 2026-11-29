@@ -33,7 +33,7 @@ namespace Sector7.EditorTools
             EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Generating 13 deterministic 16-bit PCM WAV files...", 0.2f);
             BakeAllAudio();
 
-            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Generating 18 procedural textures (9 PNG + 9 TGA)...", 0.45f);
+            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Generating 22 procedural textures (11 PNG + 11 TGA with Normal Maps)...", 0.45f);
             BakeAllTextures();
             AssetDatabase.Refresh();
 
@@ -49,7 +49,7 @@ namespace Sector7.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log("<color=green>[Sector 7] Baked all assets successfully: 13 WAV, 18 Textures (9 PNG + 9 TGA), 16 OBJ, 14 Materials.</color>");
+            Debug.Log("<color=green>[Sector 7] Baked all assets successfully: 13 WAV, 22 Textures (11 PNG + 11 TGA with Normal Maps), 16 OBJ, 14 Materials.</color>");
         }
 
         private static void EnsureDirectories()
@@ -213,19 +213,108 @@ namespace Sector7.EditorTools
             BakeBiohazardSignTexture();
             BakeBlastDoorCautionTexture();
             BakeGeneratorPanelTexture();
+
+            AssetDatabase.Refresh();
+            ConfigureAllTextureImportSettings();
+        }
+
+        private static void ConfigureAllTextureImportSettings()
+        {
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Hazard_Stripes.png", isNormal: false, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_SciFi_Floor.png", isNormal: false, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Metal_Wall.png", isNormal: false, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Keycard.png", isNormal: false, isTileable: false);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Computer_Screen.png", isNormal: false, isTileable: false);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_AudioLog_Label.png", isNormal: false, isTileable: false);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Biohazard_Sign.png", isNormal: false, isTileable: false);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_BlastDoor_Caution.png", isNormal: false, isTileable: false);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Generator_Panel.png", isNormal: false, isTileable: false);
+
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_SciFi_Floor_Normal.png", isNormal: true, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Metal_Wall_Normal.png", isNormal: true, isTileable: true);
+        }
+
+        private static void ConfigureTextureImporter(string assetPath, bool isNormal, bool isTileable)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer == null) return;
+
+            bool changed = false;
+            TextureImporterType targetType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (importer.textureType != targetType)
+            {
+                importer.textureType = targetType;
+                changed = true;
+            }
+
+            bool targetSRGB = !isNormal;
+            if (importer.sRGBTexture != targetSRGB)
+            {
+                importer.sRGBTexture = targetSRGB;
+                changed = true;
+            }
+
+            TextureWrapMode targetWrap = isTileable ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            if (importer.wrapMode != targetWrap)
+            {
+                importer.wrapMode = targetWrap;
+                changed = true;
+            }
+
+            if (importer.filterMode != FilterMode.Trilinear)
+            {
+                importer.filterMode = FilterMode.Trilinear;
+                changed = true;
+            }
+
+            int targetAniso = isTileable ? 8 : 4;
+            if (importer.anisoLevel < targetAniso)
+            {
+                importer.anisoLevel = targetAniso;
+                changed = true;
+            }
+
+            if (importer.maxTextureSize < 2048)
+            {
+                importer.maxTextureSize = 2048;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                importer.SaveAndReimport();
+            }
         }
 
         private static void BakeHazardStripesTexture()
         {
-            const int w = 512, h = 512;
-            Color32 yellow = new Color32(242, 184, 0, 255);
-            Color32 black = new Color32(20, 22, 26, 255);
+            const int w = 1024, h = 1024;
+            Color32 yellow = new Color32(245, 186, 8, 255);
+            Color32 black  = new Color32(22, 24, 28, 255);
+            Color32 groove = new Color32(12, 14, 18, 255);
             TextureCanvas c = new TextureCanvas(w, h, black);
+
+            const int stripeWidth = 64;
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    if (((x + y) / 32) % 2 == 0) c.SetPixelTopDown(x, y, yellow);
+                    int diag = x + y;
+                    int stripeIdx = diag / stripeWidth;
+                    int modInStripe = diag % stripeWidth;
+
+                    Color32 baseCol = (stripeIdx % 2 == 0) ? yellow : black;
+                    if (modInStripe <= 2 || modInStripe >= stripeWidth - 2)
+                    {
+                        baseCol = groove;
+                    }
+
+                    float noise = (TextureCanvas.Hash2D(x, y, 303) - 0.5f) * 12f;
+                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(baseCol.r + noise), 0, 255);
+                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(baseCol.g + noise * 1.05f), 0, 255);
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(baseCol.b + noise * 1.15f), 0, 255);
+
+                    c.SetPixelTopDown(x, y, new Color32(r, g, b, 255));
                 }
             }
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Hazard_Stripes");
@@ -233,52 +322,367 @@ namespace Sector7.EditorTools
 
         private static void BakeSciFiFloorTexture()
         {
-            const int w = 512, h = 512;
-            Color32 seam = new Color32(16, 19, 24, 255);
-            Color32 bevel = new Color32(44, 50, 60, 255);
-            Color32 baseCol = new Color32(30, 35, 44, 255);
-            Color32 rivet = new Color32(82, 92, 108, 255);
+            const int w = 1024, h = 1024;
+            float[,] heights = new float[w, h];
+            TextureCanvas c = new TextureCanvas(w, h, new Color32(32, 38, 48, 255));
 
-            TextureCanvas c = new TextureCanvas(w, h, baseCol);
+            Color32 panelFace      = new Color32(38, 45, 56, 255);
+            Color32 seamGroove     = new Color32(12, 14, 18, 255);
+            Color32 bevelLight     = new Color32(70, 82, 100, 255);
+            Color32 bevelDark      = new Color32(20, 24, 32, 255);
+            Color32 rivetSocket    = new Color32(22, 26, 34, 255);
+            Color32 rivetBody      = new Color32(84, 96, 114, 255);
+            Color32 rivetHighlight = new Color32(160, 176, 204, 255);
+            Color32 subPanelSeam   = new Color32(18, 22, 28, 255);
+            Color32 gripSlit       = new Color32(14, 17, 22, 255);
+            Color32 gripRib        = new Color32(50, 60, 74, 255);
+            Color32 gripHighlight  = new Color32(80, 94, 118, 255);
+
+            const int panelSize = 512;
             for (int ty = 0; ty < 2; ty++)
             {
                 for (int tx = 0; tx < 2; tx++)
                 {
-                    int ox = tx * 256;
-                    int oy = ty * 256;
-                    c.DrawRectOutline(ox, oy, ox + 256, oy + 256, 4, seam);
-                    c.DrawRectOutline(ox + 8, oy + 8, ox + 248, oy + 248, 3, bevel);
-                    c.FillCircle(ox + 22, oy + 22, 5, rivet);
-                    c.FillCircle(ox + 234, oy + 22, 5, rivet);
-                    c.FillCircle(ox + 22, oy + 234, 5, rivet);
-                    c.FillCircle(ox + 234, oy + 234, 5, rivet);
+                    int ox = tx * panelSize;
+                    int oy = ty * panelSize;
+
+                    for (int py = 0; py < panelSize; py++)
+                    {
+                        int gy = oy + py;
+                        int distY = Mathf.Min(py, panelSize - 1 - py);
+
+                        for (int px = 0; px < panelSize; px++)
+                        {
+                            int gx = ox + px;
+                            int distX = Mathf.Min(px, panelSize - 1 - px);
+                            int distBorder = Mathf.Min(distX, distY);
+
+                            float heightVal;
+                            Color32 col;
+
+                            if (distBorder < 5)
+                            {
+                                heightVal = 0.10f;
+                                col = seamGroove;
+                            }
+                            else if (distBorder < 16)
+                            {
+                                float t = (distBorder - 5) / 11f;
+                                heightVal = Mathf.Lerp(0.10f, 0.65f, t);
+                                bool isLightSide = (px == distBorder && px <= py) || (py == distBorder && py < px);
+                                col = isLightSide ? Color32.Lerp(bevelDark, bevelLight, t) : Color32.Lerp(bevelDark, panelFace, t * 0.7f);
+                            }
+                            else
+                            {
+                                heightVal = 0.65f;
+                                col = panelFace;
+
+                                if (distBorder >= 52 && distBorder <= 58)
+                                {
+                                    heightVal = 0.40f;
+                                    col = subPanelSeam;
+                                }
+                                else if (distBorder > 58 && distBorder < 64)
+                                {
+                                    col = Color32.Lerp(subPanelSeam, panelFace, (distBorder - 58) / 6f);
+                                }
+
+                                if (px >= 110 && px <= 401 && py >= 110 && py <= 401)
+                                {
+                                    int relY = py - 110;
+                                    int modY = relY % 24;
+                                    if (modY < 7)
+                                    {
+                                        heightVal = 0.25f;
+                                        col = gripSlit;
+                                    }
+                                    else if (modY == 7 || modY == 8)
+                                    {
+                                        heightVal = 0.80f;
+                                        col = gripHighlight;
+                                    }
+                                    else
+                                    {
+                                        heightVal = 0.75f;
+                                        col = gripRib;
+                                    }
+                                }
+                            }
+
+                            float noise = (TextureCanvas.Hash2D(gx, gy / 2, 101) - 0.5f) * 14f;
+                            byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(col.r + noise), 0, 255);
+                            byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(col.g + noise * 1.05f), 0, 255);
+                            byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(col.b + noise * 1.15f), 0, 255);
+
+                            c.SetPixelTopDown(gx, gy, new Color32(r, g, b, 255));
+                            heights[gx, gy] = Mathf.Clamp01(heightVal + (TextureCanvas.Hash2D(gx, gy, 102) - 0.5f) * 0.015f);
+                        }
+                    }
+
+                    int[] cornerX = { ox + 36, ox + 475, ox + 36, ox + 475 };
+                    int[] cornerY = { oy + 36, oy + 36, oy + 475, oy + 475 };
+
+                    for (int ri = 0; ri < 4; ri++)
+                    {
+                        int cx = cornerX[ri];
+                        int cy = cornerY[ri];
+                        const int socketR = 18;
+                        const int headR = 12;
+
+                        for (int dy = -socketR; dy <= socketR; dy++)
+                        {
+                            for (int dx = -socketR; dx <= socketR; dx++)
+                            {
+                                int px = cx + dx;
+                                int py = cy + dy;
+                                if (px < 0 || px >= w || py < 0 || py >= h) continue;
+
+                                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                                if (dist <= socketR)
+                                {
+                                    if (dist > headR)
+                                    {
+                                        heights[px, py] = 0.30f;
+                                        c.SetPixelTopDown(px, py, rivetSocket);
+                                    }
+                                    else
+                                    {
+                                        float dome = 1.0f - (dist / headR) * (dist / headR);
+                                        heights[px, py] = 0.65f + dome * 0.32f;
+
+                                        float lightDot = (-dx - dy) / (dist + 0.1f);
+                                        Color32 boltCol = (lightDot > 0.4f)
+                                            ? Color32.Lerp(rivetBody, rivetHighlight, lightDot)
+                                            : Color32.Lerp(rivetSocket, rivetBody, Mathf.Clamp01(lightDot + 0.8f));
+
+                                        c.SetPixelTopDown(px, py, boltCol);
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
+
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_SciFi_Floor");
+
+            TextureCanvas floorNorm = TextureCanvas.CreateNormalMapFromHeight(heights, w, h, 3.5f);
+            floorNorm.SavePngAndTga($"{TEXTURE_DIR}/Tex_SciFi_Floor_Normal");
         }
 
         private static void BakeMetalWallTexture()
         {
-            const int w = 512, h = 512;
-            Color32 seam = new Color32(18, 21, 26, 255);
-            Color32 highlight = new Color32(58, 64, 76, 255);
-            Color32 baseCol = new Color32(38, 42, 50, 255);
+            const int w = 1024, h = 1024;
+            float[,] heights = new float[w, h];
+            TextureCanvas c = new TextureCanvas(w, h, new Color32(36, 42, 52, 255));
 
-            TextureCanvas c = new TextureCanvas(w, h, baseCol);
-            int panelH = 170;
-            for (int i = 0; i < 3; i++)
+            Color32 seamGroove     = new Color32(12, 14, 18, 255);
+            Color32 frameCol       = new Color32(32, 36, 44, 255);
+            Color32 plateCol       = new Color32(46, 52, 64, 255);
+            Color32 beamCol        = new Color32(28, 32, 40, 255);
+            Color32 bevelLight     = new Color32(75, 88, 105, 255);
+            Color32 bevelDark      = new Color32(20, 24, 30, 255);
+            Color32 boltSocket     = new Color32(18, 22, 28, 255);
+            Color32 boltBody       = new Color32(90, 102, 120, 255);
+            Color32 boltHighlight  = new Color32(165, 182, 210, 255);
+            Color32 hatchCol       = new Color32(40, 46, 56, 255);
+            Color32 latchGroove    = new Color32(14, 16, 20, 255);
+
+            for (int y = 0; y < h; y++)
             {
-                int y0 = i * panelH + 4;
-                int y1 = Math.Min(h - 4, y0 + panelH - 8);
-                c.DrawRectOutline(4, y0, w - 4, y1, 4, seam);
-                c.DrawRectOutline(14, y0 + 10, w - 14, y1 - 10, 2, highlight);
+                int distY = Mathf.Min(y, h - 1 - y);
+
+                for (int x = 0; x < w; x++)
+                {
+                    int distX = Mathf.Min(x, w - 1 - x);
+                    int distBorder = Mathf.Min(distX, distY);
+
+                    float heightVal;
+                    Color32 col;
+
+                    if (distBorder < 4)
+                    {
+                        heightVal = 0.08f;
+                        col = seamGroove;
+                    }
+                    else if (distBorder < 16)
+                    {
+                        float t = (distBorder - 4) / 12f;
+                        heightVal = Mathf.Lerp(0.08f, 0.72f, t);
+                        col = Color32.Lerp(bevelDark, frameCol, t);
+                    }
+                    else if (y >= 496 && y <= 527)
+                    {
+                        int beamDistY = Mathf.Min(y - 496, 527 - y);
+                        if (beamDistY < 3)
+                        {
+                            heightVal = 0.35f;
+                            col = seamGroove;
+                        }
+                        else
+                        {
+                            heightVal = 0.82f;
+                            col = beamCol;
+                        }
+                    }
+                    else if (y < 496)
+                    {
+                        int upperFrameDistY = Mathf.Min(y - 16, 496 - y);
+                        int upperPlateDistX = (x < 512) ? Mathf.Min(x - 32, 492 - x) : Mathf.Min(x - 532, w - 32 - x);
+
+                        if (x >= 496 && x <= 527)
+                        {
+                            heightVal = 0.75f;
+                            col = frameCol;
+                        }
+                        else if (upperPlateDistX < 0 || upperFrameDistY < 16)
+                        {
+                            heightVal = 0.72f;
+                            col = frameCol;
+                        }
+                        else if (upperPlateDistX < 12)
+                        {
+                            float t = upperPlateDistX / 12f;
+                            heightVal = Mathf.Lerp(0.72f, 0.52f, t);
+                            col = Color32.Lerp(bevelLight, plateCol, t);
+                        }
+                        else
+                        {
+                            heightVal = 0.52f;
+                            col = plateCol;
+
+                            if (y >= 100 && y <= 420 && (y % 32 < 6))
+                            {
+                                heightVal = 0.28f;
+                                col = seamGroove;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        int lowerFrameDistY = Mathf.Min(y - 528, h - 32 - y);
+                        int lowerPlateDistX = Mathf.Min(x - 48, w - 48 - x);
+
+                        if (lowerPlateDistX < 0 || lowerFrameDistY < 16)
+                        {
+                            heightVal = 0.72f;
+                            col = frameCol;
+                        }
+                        else if (lowerPlateDistX < 14)
+                        {
+                            float t = lowerPlateDistX / 14f;
+                            heightVal = Mathf.Lerp(0.72f, 0.52f, t);
+                            col = Color32.Lerp(bevelLight, plateCol, t);
+                        }
+                        else
+                        {
+                            heightVal = 0.52f;
+                            col = plateCol;
+
+                            if (x >= 180 && x <= 844 && y >= 620 && y <= 920)
+                            {
+                                int hatchDistX = Mathf.Min(x - 180, 844 - x);
+                                int hatchDistY = Mathf.Min(y - 620, 920 - y);
+                                int hatchDist = Mathf.Min(hatchDistX, hatchDistY);
+
+                                if (hatchDist < 6)
+                                {
+                                    heightVal = 0.22f;
+                                    col = seamGroove;
+                                }
+                                else if (hatchDist < 14)
+                                {
+                                    float ht = (hatchDist - 6) / 8f;
+                                    heightVal = Mathf.Lerp(0.22f, 0.62f, ht);
+                                    col = Color32.Lerp(bevelDark, hatchCol, ht);
+                                }
+                                else
+                                {
+                                    heightVal = 0.62f;
+                                    col = hatchCol;
+
+                                    if (x >= 452 && x <= 572 && y >= 750 && y <= 790)
+                                    {
+                                        heightVal = 0.20f;
+                                        col = latchGroove;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    float noise = (TextureCanvas.Hash2D(x, y, 202) - 0.5f) * 12f;
+                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(col.r + noise), 0, 255);
+                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(col.g + noise * 1.05f), 0, 255);
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(col.b + noise * 1.15f), 0, 255);
+
+                    c.SetPixelTopDown(x, y, new Color32(r, g, b, 255));
+                    heights[x, y] = Mathf.Clamp01(heightVal + (TextureCanvas.Hash2D(x, y, 203) - 0.5f) * 0.015f);
+                }
             }
+
+            for (int bx = 32; bx < w; bx += 64)
+            {
+                DrawBolt(c, heights, bx, 512, 12, 8, boltSocket, boltBody, boltHighlight, w, h);
+            }
+
+            for (int by = 32; by < h; by += 64)
+            {
+                if (Mathf.Abs(by - 512) < 24) continue;
+                DrawBolt(c, heights, 20, by, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+                DrawBolt(c, heights, w - 20, by, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+            }
+
+            DrawBolt(c, heights, 205, 645, 12, 8, boltSocket, boltBody, boltHighlight, w, h);
+            DrawBolt(c, heights, 819, 645, 12, 8, boltSocket, boltBody, boltHighlight, w, h);
+            DrawBolt(c, heights, 205, 895, 12, 8, boltSocket, boltBody, boltHighlight, w, h);
+            DrawBolt(c, heights, 819, 895, 12, 8, boltSocket, boltBody, boltHighlight, w, h);
+
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Metal_Wall");
+
+            TextureCanvas wallNorm = TextureCanvas.CreateNormalMapFromHeight(heights, w, h, 3.5f);
+            wallNorm.SavePngAndTga($"{TEXTURE_DIR}/Tex_Metal_Wall_Normal");
+        }
+
+        private static void DrawBolt(TextureCanvas c, float[,] heights, int cx, int cy, int socketR, int headR,
+                                     Color32 socketCol, Color32 bodyCol, Color32 highlightCol, int w, int h)
+        {
+            for (int dy = -socketR; dy <= socketR; dy++)
+            {
+                for (int dx = -socketR; dx <= socketR; dx++)
+                {
+                    int px = cx + dx;
+                    int py = cy + dy;
+                    if (px < 0 || px >= w || py < 0 || py >= h) continue;
+
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (dist <= socketR)
+                    {
+                        if (dist > headR)
+                        {
+                            heights[px, py] = 0.35f;
+                            c.SetPixelTopDown(px, py, socketCol);
+                        }
+                        else
+                        {
+                            float dome = 1.0f - (dist / headR) * (dist / headR);
+                            heights[px, py] = 0.70f + dome * 0.28f;
+
+                            float lightDot = (-dx - dy) / (dist + 0.1f);
+                            Color32 boltCol = (lightDot > 0.4f)
+                                ? Color32.Lerp(bodyCol, highlightCol, lightDot)
+                                : Color32.Lerp(socketCol, bodyCol, Mathf.Clamp01(lightDot + 0.8f));
+
+                            c.SetPixelTopDown(px, py, boltCol);
+                        }
+                    }
+                }
+            }
         }
 
         private static void BakeKeycardTexture()
         {
-            const int w = 512, h = 320;
+            const int w = 1024, h = 640;
             Color32 bg = new Color32(236, 239, 244, 255);
             Color32 border = new Color32(176, 188, 204, 255);
             Color32 navy = new Color32(11, 34, 66, 255);
@@ -292,132 +696,139 @@ namespace Sector7.EditorTools
             Color32 boxBorder = new Color32(46, 68, 102, 255);
 
             TextureCanvas c = new TextureCanvas(w, h, bg);
-            c.DrawRectOutline(0, 0, w, h, 3, border);
-            c.FillRect(0, 0, w, 84, navy);
-            c.DrawText(24, 16, "SECTOR 7: RESEARCH FACILITY", 2, white, 2);
-            c.DrawText(24, 48, "SECURITY CLEARANCE: LEVEL 5", 2, cyan, 2);
+            c.DrawRectOutline(0, 0, w, h, 6, border);
+            c.FillRect(0, 0, w, 168, navy);
+            c.DrawText(48, 32, "SECTOR 7: RESEARCH FACILITY", 4, white, 4);
+            c.DrawText(48, 96, "SECURITY CLEARANCE: LEVEL 5", 4, cyan, 4);
 
             // Gold EMV chip
-            c.FillRect(24, 118, 98, 192, gold);
-            c.DrawRectOutline(24, 118, 98, 192, 2, goldLine);
-            c.FillRect(60, 118, 62, 192, goldLine);
-            c.FillRect(24, 154, 98, 156, goldLine);
+            c.FillRect(48, 236, 196, 384, gold);
+            c.DrawRectOutline(48, 236, 196, 384, 4, goldLine);
+            c.FillRect(120, 236, 124, 384, goldLine);
+            c.FillRect(48, 308, 196, 312, goldLine);
 
-            // Personnel ID & Sector 7 info (strictly left of portrait box x=372)
-            c.DrawText(116, 116, "ID: CHIEF TECH #84-K", 2, textDark, 1);
-            c.DrawText(116, 148, "UNIT: SECTOR 7", 2, textDark, 1);
-            c.DrawText(116, 180, "STATUS: ACTIVE SHIFT", 2, textRed, 1);
+            c.DrawText(232, 232, "ID: CHIEF TECH #84-K", 4, textDark, 2);
+            c.DrawText(232, 296, "UNIT: SECTOR 7", 4, textDark, 2);
+            c.DrawText(232, 360, "STATUS: ACTIVE SHIFT", 4, textRed, 2);
 
-            int[] widths = { 4, 2, 6, 2, 4, 2, 2, 6, 4, 2, 6, 2, 4, 4, 2, 6, 2, 4, 2, 6 };
-            int bx = 116;
+            int[] widths = { 8, 4, 12, 4, 8, 4, 4, 12, 8, 4, 12, 4, 8, 8, 4, 12, 4, 8, 4, 12 };
+            int bx = 232;
             for (int i = 0; i < widths.Length; i++)
             {
                 int bw = widths[i];
-                if (i % 2 == 0 && bx + bw <= 342)
+                if (i % 2 == 0 && bx + bw <= 684)
                 {
-                    c.FillRect(bx, 216, bx + bw, 258, textDark);
+                    c.FillRect(bx, 432, bx + bw, 516, textDark);
                 }
-                bx += bw + 4;
+                bx += bw + 8;
             }
 
             // Right portrait frame
-            c.FillRect(372, 108, 488, 272, boxBg);
-            c.DrawRectOutline(372, 108, 488, 272, 3, boxBorder);
-            c.FillCircle(430, 158, 22, boxBorder);
-            c.FillRect(396, 188, 464, 230, boxBorder);
-            c.FillRect(374, 240, 486, 270, navy);
-            c.DrawTextCentered(430, 248, "84-K", 2, white, 2);
+            c.FillRect(744, 216, 976, 544, boxBg);
+            c.DrawRectOutline(744, 216, 976, 544, 6, boxBorder);
+            c.FillCircle(860, 316, 44, boxBorder);
+            c.FillRect(792, 376, 928, 460, boxBorder);
+            c.FillRect(748, 480, 972, 540, navy);
+            c.DrawTextCentered(860, 496, "84-K", 4, white, 4);
 
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Keycard");
         }
 
         private static void BakeComputerScreenTexture()
         {
-            const int w = 512, h = 512;
+            const int w = 1024, h = 1024;
             Color32 bg = new Color32(0, 11, 18, 255);
             Color32 cyan = new Color32(0, 235, 255, 255);
             Color32 red = new Color32(235, 65, 65, 255);
 
             TextureCanvas c = new TextureCanvas(w, h, bg);
-            c.DrawRectOutline(8, 8, w - 8, h - 8, 3, cyan);
-            c.FillRect(8, 64, w - 8, 67, cyan);
-            c.DrawTextCentered(256, 28, ">> A.R.I.A TERMINAL v4.8 - SECTOR 7 <<", 2, cyan, 1);
+            c.DrawRectOutline(16, 16, w - 16, h - 16, 6, cyan);
+            c.FillRect(16, 128, w - 16, 134, cyan);
+            c.DrawTextCentered(512, 56, ">> A.R.I.A TERMINAL v4.8 - SECTOR 7 <<", 4, cyan, 2);
 
-            c.DrawText(26, 86, "[CORE STATUS]: CRITICAL OVERLOAD", 2, red, 1);
-            c.DrawText(26, 118, "[HYDRAULIC BOLTS]: 3/3 ENGAGED", 2, cyan, 1);
-            c.DrawText(26, 150, "[PROTOCOL]: QUARANTINE PURGE READY", 2, red, 1);
+            c.DrawText(52, 172, "[CORE STATUS]: CRITICAL OVERLOAD", 4, red, 2);
+            c.DrawText(52, 236, "[HYDRAULIC BOLTS]: 3/3 ENGAGED", 4, cyan, 2);
+            c.DrawText(52, 300, "[PROTOCOL]: QUARANTINE PURGE READY", 4, red, 2);
 
-            // Center PIN box: "ENTER OVERRIDE PIN: [    ]" fits comfortably with zero clipping
-            c.DrawRectOutline(28, 192, 484, 266, 3, cyan);
-            c.DrawTextCentered(256, 222, "ENTER OVERRIDE PIN: [    ]", 2, cyan, 2);
+            c.DrawRectOutline(56, 384, 968, 532, 6, cyan);
+            c.DrawTextCentered(512, 444, "ENTER OVERRIDE PIN: [    ]", 4, cyan, 4);
 
             string[,] keys = { { "1", "2", "3" }, { "4", "5", "6" }, { "7", "8", "9" } };
-            const int bw = 74, bh = 42, gapX = 18, gapY = 12;
+            const int bw = 148, bh = 84, gapX = 36, gapY = 24;
             int startX = (w - (3 * bw + 2 * gapX)) / 2;
-            const int startY = 286;
+            const int startY = 572;
             for (int r = 0; r < 3; r++)
             {
                 for (int col = 0; col < 3; col++)
                 {
                     int x0 = startX + col * (bw + gapX);
                     int y0 = startY + r * (bh + gapY);
-                    c.DrawRectOutline(x0, y0, x0 + bw, y0 + bh, 3, cyan);
-                    c.DrawTextCentered(x0 + bw / 2, y0 + 14, keys[r, col], 2, cyan, 2);
+                    c.DrawRectOutline(x0, y0, x0 + bw, y0 + bh, 6, cyan);
+                    c.DrawTextCentered(x0 + bw / 2, y0 + 28, keys[r, col], 4, cyan, 4);
                 }
             }
             int zx = startX + bw + gapX;
             int zy = startY + 3 * (bh + gapY);
-            c.DrawRectOutline(zx, zy, zx + bw, zy + bh, 3, cyan);
-            c.DrawTextCentered(zx + bw / 2, zy + 14, "0", 2, cyan, 2);
+            c.DrawRectOutline(zx, zy, zx + bw, zy + bh, 6, cyan);
+            c.DrawTextCentered(zx + bw / 2, zy + 28, "0", 4, cyan, 4);
+
+            for (int y = 0; y < h; y += 4)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    Color32 px = c.GetPixelTopDown(x, y);
+                    c.SetPixelTopDown(x, y, new Color32((byte)(px.r * 0.82f), (byte)(px.g * 0.82f), (byte)(px.b * 0.82f), px.a));
+                }
+            }
 
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Computer_Screen");
         }
 
         private static void BakeAudioLogLabelTexture()
         {
-            const int w = 512, h = 256;
+            const int w = 1024, h = 512;
             Color32 shell = new Color32(32, 37, 45, 255);
             Color32 cream = new Color32(234, 229, 211, 255);
             Color32 ink = new Color32(18, 20, 24, 255);
             Color32 reelRim = new Color32(52, 58, 68, 255);
 
             TextureCanvas c = new TextureCanvas(w, h, shell);
-            c.FillRect(38, 28, w - 38, h - 28, cream);
-            c.DrawText(58, 48, "CONFIDENTIAL AUDIO RECORDING", 2, ink, 2);
-            c.DrawText(58, 76, "DR. STERLING - DIARY #04", 2, ink, 2);
+            c.FillRect(76, 56, w - 76, h - 56, cream);
+            c.DrawText(116, 96, "CONFIDENTIAL AUDIO RECORDING", 4, ink, 4);
+            c.DrawText(116, 152, "DR. STERLING - DIARY #04", 4, ink, 4);
 
-            c.FillRect(146, 114, 366, 156, ink);
-            c.FillCircle(146, 135, 28, reelRim);
-            c.FillCircle(146, 135, 22, ink);
-            c.FillCircle(366, 135, 28, reelRim);
-            c.FillCircle(366, 135, 22, ink);
+            c.FillRect(292, 228, 732, 312, ink);
+            c.FillCircle(292, 270, 56, reelRim);
+            c.FillCircle(292, 270, 44, ink);
+            c.FillCircle(732, 270, 56, reelRim);
+            c.FillCircle(732, 270, 44, ink);
 
-            c.DrawText(58, 190, "SIDE A - 120 MIN", 2, ink, 2);
+            c.DrawText(116, 380, "SIDE A - 120 MIN", 4, ink, 4);
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_AudioLog_Label");
         }
 
         private static void BakeBiohazardSignTexture()
         {
-            const int w = 512, h = 512;
+            const int w = 1024, h = 1024;
             Color32 amber = new Color32(242, 180, 0, 255);
             Color32 dark = new Color32(14, 18, 24, 255);
 
             TextureCanvas c = new TextureCanvas(w, h, amber);
-            c.DrawRectOutline(4, 4, w - 4, h - 4, 10, dark);
-            c.FillTriangle(new Vector2(256, 56), new Vector2(88, 242), new Vector2(424, 242), dark);
-            c.FillRect(246, 108, 266, 188, amber);
-            c.FillCircle(256, 214, 11, amber);
+            c.DrawRectOutline(8, 8, w - 8, h - 8, 20, dark);
+            c.FillTriangle(new Vector2(512, 112), new Vector2(176, 484), new Vector2(848, 484), dark);
+            c.FillRect(492, 216, 532, 376, amber);
+            c.FillCircle(512, 428, 22, amber);
 
-            c.DrawTextCentered(256, 276, "WARNING - BIOHAZARD", 3, dark, 2);
-            c.DrawTextCentered(256, 336, "LEVEL 4 QUANTUM HAZARD", 2, dark, 2);
-            c.DrawTextCentered(256, 376, "SECTOR 7: STRICT QUARANTINE", 2, dark, 2);
-            c.DrawTextCentered(256, 434, "AUTHORIZED PERSONNEL ONLY", 2, dark, 2);
+            c.DrawTextCentered(512, 552, "WARNING - BIOHAZARD", 6, dark, 4);
+            c.DrawTextCentered(512, 672, "LEVEL 4 QUANTUM HAZARD", 4, dark, 4);
+            c.DrawTextCentered(512, 752, "SECTOR 7: STRICT QUARANTINE", 4, dark, 4);
+            c.DrawTextCentered(512, 868, "AUTHORIZED PERSONNEL ONLY", 4, dark, 4);
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Biohazard_Sign");
         }
 
         private static void BakeBlastDoorCautionTexture()
         {
-            const int w = 512, h = 256;
+            const int w = 1024, h = 512;
             Color32 slate = new Color32(28, 33, 42, 255);
             Color32 yellow = new Color32(242, 184, 0, 255);
             Color32 dark = new Color32(20, 24, 30, 255);
@@ -428,25 +839,25 @@ namespace Sector7.EditorTools
             TextureCanvas c = new TextureCanvas(w, h, slate);
             for (int b = 0; b < 2; b++)
             {
-                int y0 = (b == 0) ? 0 : h - 46;
-                int y1 = (b == 0) ? 46 : h;
+                int y0 = (b == 0) ? 0 : h - 92;
+                int y1 = (b == 0) ? 92 : h;
                 for (int y = y0; y < y1; y++)
                 {
                     for (int x = 0; x < w; x++)
                     {
-                        c.SetPixelTopDown(x, y, (((x + y) / 28) % 2 == 0) ? yellow : dark);
+                        c.SetPixelTopDown(x, y, (((x + y) / 56) % 2 == 0) ? yellow : dark);
                     }
                 }
             }
-            c.DrawTextCentered(256, 76, "EMERGENCY BLAST DOOR - #07", 2, white, 2);
-            c.DrawTextCentered(256, 122, "TRIPLE HYDRAULIC LOCKING SYSTEM", 2, yelText, 2);
-            c.DrawTextCentered(256, 158, "AUTOMATIC SEAL ACTIVE DURING PURGE", 2, redText, 2);
+            c.DrawTextCentered(512, 152, "EMERGENCY BLAST DOOR - #07", 4, white, 4);
+            c.DrawTextCentered(512, 244, "TRIPLE HYDRAULIC LOCKING SYSTEM", 4, yelText, 4);
+            c.DrawTextCentered(512, 316, "AUTOMATIC SEAL ACTIVE DURING PURGE", 4, redText, 4);
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_BlastDoor_Caution");
         }
 
         private static void BakeGeneratorPanelTexture()
         {
-            const int w = 512, h = 512;
+            const int w = 1024, h = 1024;
             Color32 steel = new Color32(32, 37, 45, 255);
             Color32 bezel = new Color32(56, 65, 78, 255);
             Color32 cyan = new Color32(0, 235, 255, 255);
@@ -456,26 +867,26 @@ namespace Sector7.EditorTools
             Color32 panelBg = new Color32(10, 14, 20, 255);
 
             TextureCanvas c = new TextureCanvas(w, h, steel);
-            c.DrawRectOutline(20, 20, w - 20, h - 20, 3, bezel);
+            c.DrawRectOutline(40, 40, w - 40, h - 40, 6, bezel);
 
-            c.DrawCircleOutline(142, 134, 78, 3, bezel);
-            c.DrawCircleOutline(370, 134, 78, 3, bezel);
-            c.DrawLine(142, 134, 180, 84, 4, red);
-            c.DrawLine(370, 134, 332, 84, 4, red);
+            c.DrawCircleOutline(284, 268, 156, 6, bezel);
+            c.DrawCircleOutline(740, 268, 156, 6, bezel);
+            c.DrawLine(284, 268, 360, 168, 8, red);
+            c.DrawLine(740, 268, 664, 168, 8, red);
 
-            c.DrawTextCentered(142, 162, "VOLTAGE", 2, white, 1);
-            c.DrawTextCentered(142, 184, "0.0 kV", 2, cyan, 1);
-            c.DrawTextCentered(370, 162, "OUTPUT", 2, white, 1);
-            c.DrawTextCentered(370, 184, "STANDBY", 2, red, 1);
+            c.DrawTextCentered(284, 324, "VOLTAGE", 4, white, 2);
+            c.DrawTextCentered(284, 368, "0.0 kV", 4, cyan, 2);
+            c.DrawTextCentered(740, 324, "OUTPUT", 4, white, 2);
+            c.DrawTextCentered(740, 368, "STANDBY", 4, red, 2);
 
-            c.FillRect(76, 250, 436, 432, panelBg);
-            c.DrawRectOutline(76, 250, 436, 432, 3, cyan);
-            c.DrawTextCentered(256, 274, "AUXILIARY CELL CRADLE", 2, cyan, 2);
-            c.DrawTextCentered(256, 318, "INSERT POWER CELL HERE", 2, white, 2);
-            c.FillCircle(136, 384, 13, red);
-            c.DrawText(160, 376, "NO POWER", 2, red, 2);
-            c.FillCircle(308, 384, 13, green);
-            c.DrawText(332, 376, "CHARGED", 2, green, 2);
+            c.FillRect(152, 500, 872, 864, panelBg);
+            c.DrawRectOutline(152, 500, 872, 864, 6, cyan);
+            c.DrawTextCentered(512, 548, "AUXILIARY CELL CRADLE", 4, cyan, 4);
+            c.DrawTextCentered(512, 636, "INSERT POWER CELL HERE", 4, white, 4);
+            c.FillCircle(272, 768, 26, red);
+            c.DrawText(320, 752, "NO POWER", 4, red, 4);
+            c.FillCircle(616, 768, 26, green);
+            c.DrawText(664, 752, "CHARGED", 4, green, 4);
 
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Generator_Panel");
         }
@@ -841,11 +1252,17 @@ namespace Sector7.EditorTools
             CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_SciFi_Floor.mat", standardShader, mat =>
             {
                 ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_SciFi_Floor.png", 0.70f, 0.65f);
+                mat.mainTextureScale = new Vector2(8f, 8f);
+                if (mat.HasProperty("_MainTex")) mat.SetTextureScale("_MainTex", new Vector2(8f, 8f));
+                ConfigureNormalMap(mat, $"{TEXTURE_DIR}/Tex_SciFi_Floor_Normal.png", new Vector2(8f, 8f), 1.0f);
             });
 
             CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Metal_Wall.mat", standardShader, mat =>
             {
                 ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_Metal_Wall.png", 0.80f, 0.55f);
+                mat.mainTextureScale = new Vector2(8f, 2f);
+                if (mat.HasProperty("_MainTex")) mat.SetTextureScale("_MainTex", new Vector2(8f, 2f));
+                ConfigureNormalMap(mat, $"{TEXTURE_DIR}/Tex_Metal_Wall_Normal.png", new Vector2(8f, 2f), 1.0f);
             });
 
             CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Hazard_Stripes.mat", standardShader, mat =>
@@ -943,6 +1360,21 @@ namespace Sector7.EditorTools
                 if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
             }
             return tex;
+        }
+
+        private static void ConfigureNormalMap(Material mat, string normalPath, Vector2 tiling, float bumpScale = 1.0f)
+        {
+            mat.EnableKeyword("_NORMALMAP");
+            Texture2D normalTex = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            if (normalTex != null)
+            {
+                if (mat.HasProperty("_BumpMap"))
+                {
+                    mat.SetTexture("_BumpMap", normalTex);
+                    mat.SetTextureScale("_BumpMap", tiling);
+                }
+            }
+            if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", bumpScale);
         }
 
         private static void SetMetallic(Material mat, float value)
@@ -1060,6 +1492,61 @@ namespace Sector7.EditorTools
                 this.height = height;
                 pixels = new Color32[width * height];
                 for (int i = 0; i < pixels.Length; i++) pixels[i] = background;
+            }
+
+            public int Width => width;
+            public int Height => height;
+
+            public Color32 GetPixelTopDown(int x, int yTop)
+            {
+                if (x < 0 || x >= width || yTop < 0 || yTop >= height) return new Color32(0, 0, 0, 0);
+                int yUnity = height - 1 - yTop;
+                return pixels[yUnity * width + x];
+            }
+
+            public static float Hash2D(int x, int y, int seed = 1337)
+            {
+                uint h = (uint)seed ^ ((uint)x * 374761393u) + ((uint)y * 668265263u);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return (float)(h ^ (h >> 16)) / 4294967295f;
+            }
+
+            public static TextureCanvas CreateNormalMapFromHeight(float[,] heights, int width, int height, float strength = 3.5f)
+            {
+                TextureCanvas normCanvas = new TextureCanvas(width, height, new Color32(128, 128, 255, 255));
+                for (int y = 0; y < height; y++)
+                {
+                    int yUp = (y - 1 + height) % height;
+                    int yDown = (y + 1) % height;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int xLeft = (x - 1 + width) % width;
+                        int xRight = (x + 1) % width;
+
+                        float tl = heights[xLeft, yUp];
+                        float l  = heights[xLeft, y];
+                        float bl = heights[xLeft, yDown];
+
+                        float tr = heights[xRight, yUp];
+                        float r  = heights[xRight, y];
+                        float br = heights[xRight, yDown];
+
+                        float t  = heights[x, yUp];
+                        float b  = heights[x, yDown];
+
+                        float dx = (tr + 2f * r + br) - (tl + 2f * l + bl);
+                        float dy = (bl + 2f * b + br) - (tl + 2f * t + tr);
+
+                        Vector3 n = new Vector3(-dx * strength, dy * strength, 1.0f).normalized;
+
+                        byte nr = (byte)Mathf.Clamp(Mathf.RoundToInt((n.x * 0.5f + 0.5f) * 255f), 0, 255);
+                        byte ng = (byte)Mathf.Clamp(Mathf.RoundToInt((n.y * 0.5f + 0.5f) * 255f), 0, 255);
+                        byte nb = (byte)Mathf.Clamp(Mathf.RoundToInt((n.z * 0.5f + 0.5f) * 255f), 0, 255);
+
+                        normCanvas.SetPixelTopDown(x, y, new Color32(nr, ng, nb, 255));
+                    }
+                }
+                return normCanvas;
             }
 
             public void SetPixelTopDown(int x, int yTop, Color32 col)

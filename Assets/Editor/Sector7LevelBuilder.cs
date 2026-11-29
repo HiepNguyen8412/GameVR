@@ -281,9 +281,11 @@ namespace Sector7.EditorTools
             var dl = new GameObject("Directional_Light");
             dl.transform.eulerAngles = new Vector3(50, -30, 0);
             var lt = dl.AddComponent<Light>();
-            lt.type      = LightType.Directional;
-            lt.color     = new Color(0.4f, 0.4f, 0.5f);
-            lt.intensity = 0.4f;
+            lt.type           = LightType.Directional;
+            lt.color          = new Color(0.4f, 0.4f, 0.5f);
+            lt.intensity      = 0.4f;
+            lt.shadows        = LightShadows.Soft;
+            lt.shadowStrength = 0.6f;
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -346,6 +348,7 @@ namespace Sector7.EditorTools
                 var lt = AddPointLight(t, cPos[i] + Vector3.down * 0.5f,
                                        new Color(0.9f,0.95f,1f), 1.2f, 12f,
                                        "MainLabLight_" + i);
+                lt.shadows = LightShadows.Soft;
                 mainLightsList.Add(lt);
             }
             s_mainLabLights = mainLightsList.ToArray();
@@ -428,6 +431,53 @@ namespace Sector7.EditorTools
                 stripList.Add(AddPointLight(t, slPos[i], new Color(1f,0.4f,0f), 0f, 10f,
                                             "ChamberStripLight_" + i));
             s_chamberStripLights = stripList.ToArray();
+
+            // ── Structural Steel Support Pillars (8× along walls at 4m intervals) ─
+            // Lab perimeter is 16m × 16m (x[-8..8], z[-8..8], y[0..4]).
+            // Pillars placed 4m from corners:
+            // North wall (z=7.8): Pillar 01 (x=-4), Pillar 02 (x=4)
+            // East wall  (x=7.8): Pillar 03 (z=4),  Pillar 04 (z=-4)
+            // South wall (z=-7.8): Pillar 05 (x=4),  Pillar 06 (x=-4)
+            // West wall  (x=-7.8): Pillar 07 (z=-4), Pillar 08 (z=4)
+            var pillarConfigs = new[]
+            {
+                new { name = "Lab_Pillar_01", pos = new Vector3(-4f, 2f, 7.8f),  scale = new Vector3(0.6f, 4f, 0.4f), basePos = new Vector3(-4f, 0.15f, 7.75f), capPos = new Vector3(-4f, 3.85f, 7.75f), collarScale = new Vector3(0.75f, 0.3f, 0.5f), sconcePos = new Vector3(-4f, 2.3f, 7.55f), sconceScale = new Vector3(0.22f, 0.15f, 0.12f), lightPos = new Vector3(-4f, 2.2f, 7.42f) },
+                new { name = "Lab_Pillar_02", pos = new Vector3( 4f, 2f, 7.8f),  scale = new Vector3(0.6f, 4f, 0.4f), basePos = new Vector3( 4f, 0.15f, 7.75f), capPos = new Vector3( 4f, 3.85f, 7.75f), collarScale = new Vector3(0.75f, 0.3f, 0.5f), sconcePos = new Vector3( 4f, 2.3f, 7.55f), sconceScale = new Vector3(0.22f, 0.15f, 0.12f), lightPos = new Vector3( 4f, 2.2f, 7.42f) },
+                new { name = "Lab_Pillar_03", pos = new Vector3( 7.8f, 2f, 4f),  scale = new Vector3(0.4f, 4f, 0.6f), basePos = new Vector3( 7.75f, 0.15f, 4f), capPos = new Vector3( 7.75f, 3.85f, 4f), collarScale = new Vector3(0.5f, 0.3f, 0.75f), sconcePos = new Vector3( 7.55f, 2.3f, 4f), sconceScale = new Vector3(0.12f, 0.15f, 0.22f), lightPos = new Vector3( 7.42f, 2.2f, 4f) },
+                new { name = "Lab_Pillar_04", pos = new Vector3( 7.8f, 2f, -4f), scale = new Vector3(0.4f, 4f, 0.6f), basePos = new Vector3( 7.75f, 0.15f, -4f), capPos = new Vector3( 7.75f, 3.85f, -4f), collarScale = new Vector3(0.5f, 0.3f, 0.75f), sconcePos = new Vector3( 7.55f, 2.3f, -4f), sconceScale = new Vector3(0.12f, 0.15f, 0.22f), lightPos = new Vector3( 7.42f, 2.2f, -4f) },
+                new { name = "Lab_Pillar_05", pos = new Vector3( 4f, 2f, -7.8f), scale = new Vector3(0.6f, 4f, 0.4f), basePos = new Vector3( 4f, 0.15f, -7.75f), capPos = new Vector3( 4f, 3.85f, -7.75f), collarScale = new Vector3(0.75f, 0.3f, 0.5f), sconcePos = new Vector3( 4f, 2.3f, -7.55f), sconceScale = new Vector3(0.22f, 0.15f, 0.12f), lightPos = new Vector3( 4f, 2.2f, -7.42f) },
+                new { name = "Lab_Pillar_06", pos = new Vector3(-4f, 2f, -7.8f), scale = new Vector3(0.6f, 4f, 0.4f), basePos = new Vector3(-4f, 0.15f, -7.75f), capPos = new Vector3(-4f, 3.85f, -7.75f), collarScale = new Vector3(0.75f, 0.3f, 0.5f), sconcePos = new Vector3(-4f, 2.3f, -7.55f), sconceScale = new Vector3(0.22f, 0.15f, 0.12f), lightPos = new Vector3(-4f, 2.2f, -7.42f) },
+                new { name = "Lab_Pillar_07", pos = new Vector3(-7.8f, 2f, -4f), scale = new Vector3(0.4f, 4f, 0.6f), basePos = new Vector3(-7.75f, 0.15f, -4f), capPos = new Vector3(-7.75f, 3.85f, -4f), collarScale = new Vector3(0.5f, 0.3f, 0.75f), sconcePos = new Vector3(-7.55f, 2.3f, -4f), sconceScale = new Vector3(0.12f, 0.15f, 0.22f), lightPos = new Vector3(-7.42f, 2.2f, -4f) },
+                new { name = "Lab_Pillar_08", pos = new Vector3(-7.8f, 2f, 4f),  scale = new Vector3(0.4f, 4f, 0.6f), basePos = new Vector3(-7.75f, 0.15f, 4f), capPos = new Vector3(-7.75f, 3.85f, 4f), collarScale = new Vector3(0.5f, 0.3f, 0.75f), sconcePos = new Vector3(-7.55f, 2.3f, 4f), sconceScale = new Vector3(0.12f, 0.15f, 0.22f), lightPos = new Vector3(-7.42f, 2.2f, 4f) }
+            };
+
+            var sconceAmberColor = new Color(1.0f, 0.65f, 0.25f);
+            for (int i = 0; i < pillarConfigs.Length; i++)
+            {
+                var cfg = pillarConfigs[i];
+                // Main pillar shaft
+                Cube(cfg.name, t, cfg.pos, cfg.scale, wallMat);
+                // Base footing & top capital
+                Cube(cfg.name + "_Base", t, cfg.basePos, cfg.collarScale, wallMat, false);
+                Cube(cfg.name + "_Cap",  t, cfg.capPos,  cfg.collarScale, wallMat, false);
+
+                // Subtle warm/amber accent wall sconce
+                Cube(cfg.name + "_SconceFixture", t, cfg.sconcePos, cfg.sconceScale, wallMat, false);
+                AddPointLight(t, cfg.lightPos, sconceAmberColor, 0.4f, 4.5f, cfg.name + "_SconceLight");
+            }
+
+            // ── Ceiling Girder Trims (Structural cross beams & perimeter framing) ─
+            // Longitudinal girders (Z-span at x=±4)
+            Cube("Ceiling_Girder_X_Neg4", t, new Vector3(-4f, 3.9f, 0f), new Vector3(0.4f, 0.2f, 16f), wallMat, false);
+            Cube("Ceiling_Girder_X_Pos4", t, new Vector3( 4f, 3.9f, 0f), new Vector3(0.4f, 0.2f, 16f), wallMat, false);
+            // Transverse girders (X-span at z=±4)
+            Cube("Ceiling_Girder_Z_Neg4", t, new Vector3(0f, 3.9f, -4f), new Vector3(16f, 0.2f, 0.4f), wallMat, false);
+            Cube("Ceiling_Girder_Z_Pos4", t, new Vector3(0f, 3.9f,  4f), new Vector3(16f, 0.2f, 0.4f), wallMat, false);
+            // Perimeter ceiling cornice trims
+            Cube("Ceiling_Trim_North", t, new Vector3(0f, 3.95f, 7.85f),  new Vector3(16f, 0.15f, 0.3f), wallMat, false);
+            Cube("Ceiling_Trim_South", t, new Vector3(0f, 3.95f, -7.85f), new Vector3(16f, 0.15f, 0.3f), wallMat, false);
+            Cube("Ceiling_Trim_East",  t, new Vector3( 7.85f, 3.95f, 0f), new Vector3(0.3f, 0.15f, 16f), wallMat, false);
+            Cube("Ceiling_Trim_West",  t, new Vector3(-7.85f, 3.95f, 0f), new Vector3(0.3f, 0.15f, 16f), wallMat, false);
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -474,10 +524,19 @@ namespace Sector7.EditorTools
 
             // ── HOLLOW 3-piece frame (opening 5m wide × 4m tall, x=[-2.5..+2.5]) ─
             // Per coordinator: Left pos=(-2.3,2,0) scale=(0.3,4,0.4), Right=(2.3,2,0), Top=(0,3.85,0) scale=(4.9,0.3,0.4)
-            var fLeft  = Cube("Door_Frame_Left",  t, new Vector3(-2.3f,2f,0), new Vector3(0.3f,4f,0.4f), null, false);
-            var fRight = Cube("Door_Frame_Right", t, new Vector3(2.3f,2f,0),  new Vector3(0.3f,4f,0.4f), null, false);
-            var fTop   = Cube("Door_Frame_Top",   t, new Vector3(0,3.85f,0),  new Vector3(4.9f,0.3f,0.4f), null, false);
+            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+
+            var fLeft  = Cube("Door_Frame_Left",  t, new Vector3(-2.3f,2f,0), new Vector3(0.3f,4f,0.4f), wallMat, false);
+            var fRight = Cube("Door_Frame_Right", t, new Vector3(2.3f,2f,0),  new Vector3(0.3f,4f,0.4f), wallMat, false);
+            var fTop   = Cube("Door_Frame_Top",   t, new Vector3(0,3.85f,0),  new Vector3(4.9f,0.3f,0.4f), wallMat, false);
             // No colliders on frame pieces per coordinator spec
+
+            // ── Visual Demarcation Trims around Blast Door Frame ────────────────
+            Cube("BlastDoor_Demarcation_Left",  t, new Vector3(-2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardMat, false);
+            Cube("BlastDoor_Demarcation_Right", t, new Vector3( 2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardMat, false);
+            Cube("BlastDoor_Demarcation_Top",   t, new Vector3(0f, 4.02f, 0.05f), new Vector3(5.08f, 0.12f, 0.45f), hazardMat, false);
+            Cube("BlastDoor_Threshold_Caution", t, new Vector3(0f, 0.01f, 0.35f), new Vector3(5f, 0.02f, 0.5f), hazardMat, false);
 
             // ── Left & Right Door Panels ──────────────────────────────
             var leftPanel = CreateAssetModelOrPrimitive(
@@ -916,6 +975,16 @@ namespace Sector7.EditorTools
             Cube("Chamber_Wall_West_North", t, new Vector3(-3.75f,1.1f,1.75f), new Vector3(0.5f,2.2f,3.5f), wallMat);
             // South side piece (z=[-3.5..-2.2])
             Cube("Chamber_Wall_West_South", t, new Vector3(-3.75f,1.1f,-2.85f),new Vector3(0.5f,2.2f,1.3f), wallMat);
+
+            // Visual demarcation trims & casing around Emergency Hatch opening (x=-3.5, z[-2.2..0], y[0..2.2])
+            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            Cube("Hatch_Demarcation_South",    t, new Vector3(-3.48f, 1.1f, -2.18f), new Vector3(0.06f, 2.2f, 0.12f), hazardMat, false);
+            Cube("Hatch_Demarcation_North",    t, new Vector3(-3.48f, 1.1f, -0.05f), new Vector3(0.06f, 2.2f, 0.12f), hazardMat, false);
+            Cube("Hatch_Demarcation_Top",      t, new Vector3(-3.48f, 2.22f, -1.12f), new Vector3(0.06f, 0.12f, 2.25f), hazardMat, false);
+            Cube("Hatch_Demarcation_Floor",    t, new Vector3(-3.3f,  0.01f, -1.12f), new Vector3(0.4f,  0.02f, 2.25f), hazardMat, false);
+            Cube("Hatch_Frame_Casing_South",   t, new Vector3(-3.51f, 1.1f, -2.25f), new Vector3(0.12f, 2.3f, 0.1f),  wallMat,   false);
+            Cube("Hatch_Frame_Casing_North",   t, new Vector3(-3.51f, 1.1f,  0.02f), new Vector3(0.12f, 2.3f, 0.1f),  wallMat,   false);
+            Cube("Hatch_Frame_Casing_Top",     t, new Vector3(-3.51f, 2.28f, -1.12f), new Vector3(0.12f, 0.12f, 2.4f),  wallMat,   false);
 
             // Chamber seal door — high above chamber initially, falls when activated
             // localPos=(0, 1.9, 3.25) per coordinator; starts off-screen high

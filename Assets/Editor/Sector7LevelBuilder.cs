@@ -49,13 +49,20 @@ namespace Sector7.EditorTools
 
             SetupAmbientLighting();
             CreateLaboratoryShell(root.transform);
+            CreateWallConduitsAndJunctionBoxes(root.transform);
             CreateQuantumCore(root.transform);
 
             s_blastDoor           = CreateBlastDoor(root.transform);
             CreatePowerStation(root.transform);
+            CreateGeneratorFloorPowerCables(root.transform);
+
             CreateCoolingArray(root.transform);
+            CreateCryogenicCoolantPipeRuns(root.transform);
+
             CreateSecurityStation(root.transform);
             s_decompressionChamber = CreateDecompressionChamber(root.transform);
+
+            CreateWalkwayCableRampsAndFloorDemarcations(root.transform);
 
             s_playerController = CreatePlayerRig(root.transform);
             s_tensionSystem    = CreateTensionSystem(root.transform);
@@ -228,6 +235,91 @@ namespace Sector7.EditorTools
             go.transform.SetParent(parent, false);
             go.transform.localPosition = lpos;
             go.transform.localScale    = scale;
+            if (!string.IsNullOrEmpty(matPath))
+            {
+                var mat = LoadMaterial(matPath);
+                if (mat) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            }
+            return go;
+        }
+
+        static GameObject Cylinder(string name, Transform parent, Vector3 lpos, Vector3 lrot, Vector3 scale,
+                                    string matPath = null, bool collider = false)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            var c = go.GetComponent<Collider>();
+            if (c != null) Object.DestroyImmediate(c);
+            if (collider) go.AddComponent<CapsuleCollider>();
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition    = lpos;
+            go.transform.localEulerAngles = lrot;
+            go.transform.localScale       = scale;
+            if (!string.IsNullOrEmpty(matPath))
+            {
+                var mat = LoadMaterial(matPath);
+                if (mat) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            }
+            return go;
+        }
+
+        static GameObject Pipe(string name, Transform parent, Vector3 start, Vector3 end, float diameter,
+                               string matPath = null, bool collider = false)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            var c = go.GetComponent<Collider>();
+            if (c != null) Object.DestroyImmediate(c);
+            if (collider) go.AddComponent<CapsuleCollider>();
+            go.transform.SetParent(parent, false);
+
+            Vector3 dir = end - start;
+            float length = dir.magnitude;
+            Vector3 center = start + dir * 0.5f;
+
+            go.transform.localPosition = center;
+            if (dir.sqrMagnitude > 0.0001f)
+            {
+                go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, dir.normalized);
+            }
+            go.transform.localScale = new Vector3(diameter, length * 0.5f, diameter);
+
+            if (!string.IsNullOrEmpty(matPath))
+            {
+                var mat = LoadMaterial(matPath);
+                if (mat) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            }
+            return go;
+        }
+
+        static GameObject PipeJoint(string name, Transform parent, Vector3 pos, float diameter, string matPath = null)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = name;
+            var c = go.GetComponent<Collider>();
+            if (c != null) Object.DestroyImmediate(c);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale    = new Vector3(diameter * 1.15f, diameter * 1.15f, diameter * 1.15f);
+            if (!string.IsNullOrEmpty(matPath))
+            {
+                var mat = LoadMaterial(matPath);
+                if (mat) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            }
+            return go;
+        }
+
+        static GameObject PipeFlange(string name, Transform parent, Vector3 pos, Vector3 normal, float pipeDiameter, string matPath = null)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            var c = go.GetComponent<Collider>();
+            if (c != null) Object.DestroyImmediate(c);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            if (normal.sqrMagnitude > 0.0001f)
+                go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal.normalized);
+            go.transform.localScale = new Vector3(pipeDiameter * 1.6f, 0.02f, pipeDiameter * 1.6f);
             if (!string.IsNullOrEmpty(matPath))
             {
                 var mat = LoadMaterial(matPath);
@@ -631,7 +723,7 @@ namespace Sector7.EditorTools
             var cap = cellGo.AddComponent<CapsuleCollider>();
             cap.height = 0.5f; cap.radius = 0.12f;
             var rb = cellGo.AddComponent<Rigidbody>();
-            rb.mass = 2f; rb.drag = 1f;
+            rb.mass = 2f; rb.linearDamping = 1f;
             var pc = cellGo.AddComponent<PowerCell>();
             var cellMr  = cellGo.GetComponent<MeshRenderer>();
             var cellMat = LoadMaterial("Assets/Materials/Mat_PowerCell_Core.mat");
@@ -946,6 +1038,9 @@ namespace Sector7.EditorTools
             var alCol = alGo.AddComponent<BoxCollider>();
             alCol.size = new Vector3(0.25f,0.15f,0.2f);
             alGo.AddComponent<AudioLogPlayer>();
+
+            // Workstation accessories (diagnostic datapad, clipboard, technician tools, under-desk tower, task lamp)
+            CreateWorkstationAccessories(t);
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -1170,6 +1265,436 @@ namespace Sector7.EditorTools
                 s_chamberStripLights,
                 s_cameraTransform);
             return ts;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  ENVIRONMENTAL MECHANICAL DETAILING
+        // ═══════════════════════════════════════════════════════════════
+
+        static void CreateWallConduitsAndJunctionBoxes(Transform root)
+        {
+            var grp = new GameObject("Mechanical_Wall_Conduits");
+            grp.transform.SetParent(root, false);
+            var t = grp.transform;
+
+            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
+            var panelMat  = "Assets/Materials/Mat_Generator_Panel.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var ledRed    = "Assets/Materials/Mat_LED_Red.mat";
+            var ledGreen  = "Assets/Materials/Mat_LED_Green.mat";
+
+            // ── 1. West Wall System (Zone B Power Station Grid) ───────────────
+            Cube("JunctionBox_West_Master", t, new Vector3(-7.82f, 2.2f, -3.0f), new Vector3(0.18f, 0.50f, 0.52f), panelMat, false);
+            Cube("JunctionBox_West_Bezel",  t, new Vector3(-7.72f, 2.2f, -3.0f), new Vector3(0.02f, 0.44f, 0.46f), wallMat,  false);
+            Cube("JunctionBox_West_Breaker",t, new Vector3(-7.70f, 2.15f, -2.88f), new Vector3(0.04f, 0.12f, 0.03f), hazardMat, false);
+
+            var ledW1 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ledW1.name = "JunctionBox_West_LED_Green";
+            Object.DestroyImmediate(ledW1.GetComponent<Collider>());
+            ledW1.transform.SetParent(t, false);
+            ledW1.transform.localPosition = new Vector3(-7.70f, 2.34f, -3.14f);
+            ledW1.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
+            var mG = LoadMaterial(ledGreen);
+            if (mG) ledW1.GetComponent<MeshRenderer>().sharedMaterial = mG;
+
+            var ledW2 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ledW2.name = "JunctionBox_West_LED_Red";
+            Object.DestroyImmediate(ledW2.GetComponent<Collider>());
+            ledW2.transform.SetParent(t, false);
+            ledW2.transform.localPosition = new Vector3(-7.70f, 2.22f, -3.14f);
+            ledW2.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
+            var mR = LoadMaterial(ledRed);
+            if (mR) ledW2.GetComponent<MeshRenderer>().sharedMaterial = mR;
+
+            Pipe("Conduit_West_Riser_1", t, new Vector3(-7.86f, 3.9f, -3.12f), new Vector3(-7.86f, 2.45f, -3.12f), 0.06f, wallMat, false);
+            Pipe("Conduit_West_Riser_2", t, new Vector3(-7.86f, 3.9f, -2.88f), new Vector3(-7.86f, 2.45f, -2.88f), 0.06f, wallMat, false);
+            PipeFlange("Conduit_West_Flange_Top1", t, new Vector3(-7.86f, 3.7f, -3.12f), Vector3.up, 0.06f, wallMat);
+            PipeFlange("Conduit_West_Flange_Top2", t, new Vector3(-7.86f, 3.7f, -2.88f), Vector3.up, 0.06f, wallMat);
+
+            Pipe("Conduit_West_FloorDrop", t, new Vector3(-7.86f, 1.95f, -3.0f), new Vector3(-7.86f, 0.05f, -3.0f), 0.08f, wallMat, false);
+            Cube("Conduit_West_FloorCollar", t, new Vector3(-7.86f, 0.03f, -3.0f), new Vector3(0.16f, 0.06f, 0.16f), wallMat, false);
+
+            Pipe("Conduit_West_H_Upper_A", t, new Vector3(-7.86f, 2.8f, -7.5f), new Vector3(-7.86f, 2.8f, -4.0f), 0.07f, wallMat, false);
+            Pipe("Conduit_West_H_Upper_B", t, new Vector3(-7.86f, 2.8f, -4.0f), new Vector3(-7.86f, 2.8f,  4.0f), 0.07f, wallMat, false);
+            Pipe("Conduit_West_H_Upper_C", t, new Vector3(-7.86f, 2.8f,  4.0f), new Vector3(-7.86f, 2.8f,  7.5f), 0.07f, wallMat, false);
+
+            Pipe("Conduit_West_H_Lower_A", t, new Vector3(-7.86f, 1.5f, -4.0f), new Vector3(-7.86f, 1.5f, -3.26f), 0.06f, wallMat, false);
+            Pipe("Conduit_West_H_Lower_B", t, new Vector3(-7.86f, 1.5f, -2.74f), new Vector3(-7.86f, 1.5f,  0.5f), 0.06f, wallMat, false);
+
+            float[] westClampZs = { -6.0f, -4.0f, -1.5f, 1.5f, 4.0f, 6.0f };
+            for (int i = 0; i < westClampZs.Length; i++)
+                Cube("ConduitClamp_West_U_" + i, t, new Vector3(-7.94f, 2.8f, westClampZs[i]), new Vector3(0.08f, 0.12f, 0.08f), wallMat, false);
+
+            // ── 2. East Wall System (Zone D Security Station Grid) ────────────
+            Cube("JunctionBox_East_Master", t, new Vector3(7.82f, 1.9f, -2.5f), new Vector3(0.18f, 0.44f, 0.40f), panelMat, false);
+            Cube("JunctionBox_East_Bezel",  t, new Vector3(7.72f, 1.9f, -2.5f), new Vector3(0.02f, 0.38f, 0.34f), wallMat,  false);
+
+            var ledE1 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ledE1.name = "JunctionBox_East_LED_Green";
+            Object.DestroyImmediate(ledE1.GetComponent<Collider>());
+            ledE1.transform.SetParent(t, false);
+            ledE1.transform.localPosition = new Vector3(7.70f, 2.02f, -2.42f);
+            ledE1.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
+            if (mG) ledE1.GetComponent<MeshRenderer>().sharedMaterial = mG;
+
+            var ledE2 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ledE2.name = "JunctionBox_East_LED_Red";
+            Object.DestroyImmediate(ledE2.GetComponent<Collider>());
+            ledE2.transform.SetParent(t, false);
+            ledE2.transform.localPosition = new Vector3(7.70f, 2.02f, -2.58f);
+            ledE2.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
+            if (mR) ledE2.GetComponent<MeshRenderer>().sharedMaterial = mR;
+
+            Pipe("Conduit_East_Riser", t, new Vector3(7.86f, 3.9f, -2.5f), new Vector3(7.86f, 2.12f, -2.5f), 0.06f, wallMat, false);
+            PipeFlange("Conduit_East_Flange_Top", t, new Vector3(7.86f, 3.7f, -2.5f), Vector3.up, 0.06f, wallMat);
+
+            Pipe("Conduit_East_DeskDrop", t, new Vector3(7.86f, 1.68f, -2.5f), new Vector3(7.86f, 0.85f, -2.5f), 0.06f, wallMat, false);
+            PipeJoint("Conduit_East_DeskElbow", t, new Vector3(7.86f, 0.85f, -2.5f), 0.06f, wallMat);
+            Pipe("Conduit_East_DeskFeed", t, new Vector3(7.86f, 0.85f, -2.5f), new Vector3(6.65f, 0.85f, -2.5f), 0.055f, wallMat, false);
+
+            Pipe("Conduit_East_H_Upper_A", t, new Vector3(7.86f, 2.7f, -7.5f), new Vector3(7.86f, 2.7f, -4.0f), 0.06f, wallMat, false);
+            Pipe("Conduit_East_H_Upper_B", t, new Vector3(7.86f, 2.7f, -4.0f), new Vector3(7.86f, 2.7f,  4.0f), 0.06f, wallMat, false);
+            Pipe("Conduit_East_H_Upper_C", t, new Vector3(7.86f, 2.7f,  4.0f), new Vector3(7.86f, 2.7f,  7.5f), 0.06f, wallMat, false);
+
+            float[] eastClampZs = { -5.5f, -4.0f, -0.5f, 2.0f, 4.0f, 5.5f };
+            for (int i = 0; i < eastClampZs.Length; i++)
+                Cube("ConduitClamp_East_U_" + i, t, new Vector3(7.94f, 2.7f, eastClampZs[i]), new Vector3(0.08f, 0.12f, 0.08f), wallMat, false);
+
+            // ── 3. North Wall System (High-Voltage Inter-Tie Conduits) ────────
+            Cube("TransformerBox_North", t, new Vector3(0f, 3.3f, 7.80f), new Vector3(0.60f, 0.38f, 0.18f), wallMat, false);
+            Cube("TransformerBox_Stripe",t, new Vector3(0f, 3.3f, 7.70f), new Vector3(0.56f, 0.08f, 0.02f), hazardMat, false);
+
+            Cylinder("Transformer_Insulator_L", t, new Vector3(-0.16f, 3.55f, 7.80f), Vector3.zero, new Vector3(0.08f, 0.08f, 0.08f), wallMat, false);
+            Cylinder("Transformer_Insulator_R", t, new Vector3( 0.16f, 3.55f, 7.80f), Vector3.zero, new Vector3(0.08f, 0.08f, 0.08f), wallMat, false);
+
+            Pipe("Conduit_North_Bus_L", t, new Vector3(-7.5f, 3.3f, 7.86f), new Vector3(-0.30f, 3.3f, 7.86f), 0.08f, wallMat, false);
+            Pipe("Conduit_North_Bus_R", t, new Vector3( 0.30f, 3.3f, 7.86f), new Vector3( 7.5f, 3.3f, 7.86f), 0.08f, wallMat, false);
+
+            float[] northClampXs = { -6.0f, -4.0f, -2.0f, 2.0f, 4.0f, 6.0f };
+            for (int i = 0; i < northClampXs.Length; i++)
+                Cube("ConduitClamp_North_" + i, t, new Vector3(northClampXs[i], 3.3f, 7.94f), new Vector3(0.08f, 0.12f, 0.08f), wallMat, false);
+
+            // ── 4. South Wall System (Blast Door Interlock Conduits) ──────────
+            Cube("JunctionBox_Door_Left", t, new Vector3(-2.38f, 2.4f, -7.80f), new Vector3(0.16f, 0.24f, 0.14f), wallMat, false);
+            Pipe("Conduit_Door_Interlock_L", t, new Vector3(-4.0f, 2.4f, -7.86f), new Vector3(-2.46f, 2.4f, -7.86f), 0.055f, wallMat, false);
+
+            Cube("JunctionBox_Door_Right", t, new Vector3(2.38f, 2.4f, -7.80f), new Vector3(0.18f, 0.30f, 0.14f), panelMat, false);
+            Pipe("Conduit_Door_Interlock_R", t, new Vector3(4.0f, 2.4f, -7.86f), new Vector3(2.47f, 2.4f, -7.86f), 0.055f, wallMat, false);
+            Pipe("Conduit_Door_BoltFeeder", t, new Vector3(2.38f, 3.2f, -7.80f), new Vector3(2.38f, 0.8f, -7.80f), 0.05f, wallMat, false);
+
+            var ledD = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ledD.name = "JunctionBox_Door_LED";
+            Object.DestroyImmediate(ledD.GetComponent<Collider>());
+            ledD.transform.SetParent(t, false);
+            ledD.transform.localPosition = new Vector3(2.38f, 2.50f, -7.72f);
+            ledD.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
+            if (mG) ledD.GetComponent<MeshRenderer>().sharedMaterial = mG;
+        }
+
+        static void CreateGeneratorFloorPowerCables(Transform root)
+        {
+            var grp = new GameObject("Zone_B_FloorPowerCables");
+            grp.transform.SetParent(root, false);
+            var t = grp.transform;
+
+            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
+            var panelMat  = "Assets/Materials/Mat_Generator_Panel.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var ledGreen  = "Assets/Materials/Mat_LED_Green.mat";
+
+            Cube("Generator_CableCollector", t, new Vector3(-5.92f, 0.32f, -2.85f), new Vector3(0.16f, 0.30f, 0.36f), panelMat, false);
+            Cube("Generator_CollectorStripe",t, new Vector3(-5.83f, 0.32f, -2.85f), new Vector3(0.02f, 0.08f, 0.32f), hazardMat, false);
+
+            Cylinder("Generator_Gland_0", t, new Vector3(-5.83f, 0.28f, -2.96f), new Vector3(0f, 0f, 90f), new Vector3(0.07f, 0.03f, 0.07f), wallMat, false);
+            Cylinder("Generator_Gland_1", t, new Vector3(-5.83f, 0.28f, -2.85f), new Vector3(0f, 0f, 90f), new Vector3(0.07f, 0.03f, 0.07f), wallMat, false);
+            Cylinder("Generator_Gland_2", t, new Vector3(-5.83f, 0.28f, -2.74f), new Vector3(0f, 0f, 90f), new Vector3(0.07f, 0.03f, 0.07f), wallMat, false);
+
+            Vector3[] waypoints = new Vector3[]
+            {
+                new Vector3(-5.84f, 0.28f,  -2.85f),
+                new Vector3(-5.60f, 0.035f, -2.75f),
+                new Vector3(-4.60f, 0.035f, -2.35f),
+                new Vector3(-3.60f, 0.035f, -1.80f),
+                new Vector3(-2.60f, 0.035f, -1.25f),
+                new Vector3(-1.60f, 0.035f, -0.70f),
+                new Vector3(-0.85f, 0.035f, -0.28f),
+                new Vector3(-0.62f, 0.18f,  -0.15f)
+            };
+
+            float cableDiam = 0.045f;
+            float spacing = 0.055f;
+
+            for (int k = -1; k <= 1; k++)
+            {
+                float offsetVal = k * spacing;
+                string cName = "PowerCable_Line_" + (k + 2);
+
+                for (int i = 0; i < waypoints.Length - 1; i++)
+                {
+                    Vector3 pA = waypoints[i];
+                    Vector3 pB = waypoints[i + 1];
+
+                    Vector3 segDir = (pB - pA).normalized;
+                    Vector3 perp = Vector3.Cross(segDir, Vector3.up).normalized;
+                    if (perp.sqrMagnitude < 0.01f) perp = Vector3.forward;
+
+                    Vector3 segStart = pA + perp * offsetVal;
+                    Vector3 segEnd   = pB + perp * offsetVal;
+
+                    Pipe(cName + "_Seg_" + i, t, segStart, segEnd, cableDiam, wallMat, false);
+
+                    if (i > 0)
+                    {
+                        PipeJoint(cName + "_Joint_" + i, t, segStart, cableDiam, wallMat);
+                    }
+                }
+            }
+
+            Vector3[] clampPositions = new Vector3[]
+            {
+                new Vector3(-5.10f, 0.03f, -2.55f),
+                new Vector3(-4.10f, 0.03f, -2.05f),
+                new Vector3(-1.90f, 0.03f, -0.85f),
+                new Vector3(-1.10f, 0.03f, -0.40f)
+            };
+
+            for (int i = 0; i < clampPositions.Length; i++)
+            {
+                var cp = clampPositions[i];
+                var clampGo = Cube("FloorCableClamp_" + i, t, cp, new Vector3(0.08f, 0.06f, 0.24f), wallMat, false);
+                clampGo.transform.localEulerAngles = new Vector3(0f, 30f, 0f);
+            }
+
+            Cube("Core_PowerTerminal", t, new Vector3(-0.62f, 0.22f, -0.15f), new Vector3(0.20f, 0.26f, 0.26f), panelMat, false);
+            Cube("Core_TerminalCaution", t, new Vector3(-0.51f, 0.22f, -0.15f), new Vector3(0.02f, 0.10f, 0.20f), hazardMat, false);
+
+            var pilotGo = new GameObject("Core_Terminal_PilotLight");
+            pilotGo.transform.SetParent(t, false);
+            pilotGo.transform.localPosition = new Vector3(-0.50f, 0.30f, -0.15f);
+            var plt = pilotGo.AddComponent<Light>();
+            plt.type = LightType.Point;
+            plt.color = Color.cyan;
+            plt.intensity = 0.5f;
+            plt.range = 1.2f;
+
+            var pilotSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            pilotSphere.name = "Core_Terminal_LED";
+            Object.DestroyImmediate(pilotSphere.GetComponent<Collider>());
+            pilotSphere.transform.SetParent(t, false);
+            pilotSphere.transform.localPosition = new Vector3(-0.50f, 0.30f, -0.15f);
+            pilotSphere.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
+            var mG = LoadMaterial(ledGreen);
+            if (mG) pilotSphere.GetComponent<MeshRenderer>().sharedMaterial = mG;
+        }
+
+        static void CreateCryogenicCoolantPipeRuns(Transform root)
+        {
+            var grp = new GameObject("Zone_C_CoolantInfrastructure");
+            grp.transform.SetParent(root, false);
+            var t = grp.transform;
+
+            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var screenMat = "Assets/Materials/Mat_Computer_Screen.mat";
+
+            Pipe("Cryo_Header_Pipe", t, new Vector3(0.3f, 3.5f, 2.0f), new Vector3(2.5f, 3.5f, 2.0f), 0.16f, wallMat, false);
+            PipeFlange("Cryo_Header_Flange_1", t, new Vector3(0.9f, 3.5f, 2.0f), Vector3.right, 0.16f, wallMat);
+            PipeFlange("Cryo_Header_Flange_2", t, new Vector3(1.7f, 3.5f, 2.0f), Vector3.right, 0.16f, wallMat);
+
+            PipeJoint("Cryo_Elbow_Top", t, new Vector3(2.5f, 3.5f, 2.0f), 0.16f, wallMat);
+
+            Pipe("Cryo_Feeder_To_Valve", t, new Vector3(2.5f, 3.5f, 2.0f), new Vector3(2.5f, 3.5f, 2.25f), 0.16f, wallMat, false);
+
+            Cube("Cryo_Valve_Body", t, new Vector3(2.5f, 3.5f, 2.15f), new Vector3(0.24f, 0.24f, 0.24f), wallMat, false);
+            Cylinder("Cryo_Valve_Spindle", t, new Vector3(2.5f, 3.66f, 2.15f), Vector3.zero, new Vector3(0.05f, 0.08f, 0.05f), wallMat, false);
+            Cylinder("Cryo_Valve_Wheel",   t, new Vector3(2.5f, 3.74f, 2.15f), Vector3.zero, new Vector3(0.32f, 0.025f, 0.32f), hazardMat, false);
+            Cube("Cryo_Valve_Spoke_1",     t, new Vector3(2.5f, 3.74f, 2.15f), new Vector3(0.30f, 0.03f, 0.04f), wallMat, false);
+            Cube("Cryo_Valve_Spoke_2",     t, new Vector3(2.5f, 3.74f, 2.15f), new Vector3(0.04f, 0.03f, 0.30f), wallMat, false);
+
+            PipeJoint("Cryo_Elbow_Drop", t, new Vector3(2.5f, 3.5f, 2.25f), 0.16f, wallMat);
+
+            Pipe("Cryo_Drop_Upper", t, new Vector3(2.5f, 3.5f, 2.25f), new Vector3(2.5f, 2.75f, 2.25f), 0.13f, wallMat, false);
+            PipeFlange("Cryo_Drop_Flange_Top", t, new Vector3(2.5f, 3.15f, 2.25f), Vector3.up, 0.13f, wallMat);
+
+            Cube("Cryo_Regulator_Block", t, new Vector3(2.5f, 2.62f, 2.25f), new Vector3(0.22f, 0.24f, 0.22f), wallMat, false);
+
+            Cylinder("Cryo_Gauge_Stem", t, new Vector3(2.36f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.04f, 0.04f, 0.04f), wallMat, false);
+            Cylinder("Cryo_Gauge_Dial", t, new Vector3(2.32f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.18f, 0.02f, 0.18f), wallMat, false);
+            Cylinder("Cryo_Gauge_Face", t, new Vector3(2.30f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.15f, 0.01f, 0.15f), screenMat, false);
+
+            Cylinder("Cryo_Purge_Valve", t, new Vector3(2.65f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.05f, 0.05f, 0.05f), hazardMat, false);
+
+            Pipe("Cryo_Drop_Lower", t, new Vector3(2.5f, 2.50f, 2.25f), new Vector3(2.5f, 1.85f, 2.25f), 0.13f, wallMat, false);
+            PipeFlange("Cryo_Drop_Flange_Bottom", t, new Vector3(2.5f, 2.05f, 2.25f), Vector3.up, 0.13f, wallMat);
+
+            Cube("Cryo_Intake_Manifold", t, new Vector3(2.5f, 1.82f, 2.28f), new Vector3(0.40f, 0.12f, 0.36f), wallMat, false);
+            Cube("Cryo_Manifold_Fin_L",  t, new Vector3(2.28f, 1.82f, 2.28f), new Vector3(0.03f, 0.10f, 0.32f), wallMat, false);
+            Cube("Cryo_Manifold_Fin_R",  t, new Vector3(2.72f, 1.82f, 2.28f), new Vector3(0.03f, 0.10f, 0.32f), wallMat, false);
+
+            Pipe("Cryo_Drain_Pipe", t, new Vector3(2.65f, 0.40f, 2.25f), new Vector3(2.65f, 0.02f, 2.25f), 0.05f, wallMat, false);
+            Cube("Cryo_Drain_Grate", t, new Vector3(2.65f, 0.015f, 2.25f), new Vector3(0.20f, 0.015f, 0.20f), wallMat, false);
+        }
+
+        static void CreateWorkstationAccessories(Transform zoneD)
+        {
+            var wallMat    = "Assets/Materials/Mat_Metal_Wall.mat";
+            var panelMat   = "Assets/Materials/Mat_Generator_Panel.mat";
+            var screenMat  = "Assets/Materials/Mat_Computer_Screen.mat";
+            var hazardMat  = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var cautionMat = "Assets/Materials/Mat_BlastDoor_Caution.mat";
+            var ledGreen   = "Assets/Materials/Mat_LED_Green.mat";
+
+            // ── 1. Diagnostic Datapad / Technician Tablet ─────────────────────
+            var padGo = Cube("Diagnostic_Datapad_Chassis", zoneD, new Vector3(0.35f, 1.015f, 0.24f), new Vector3(0.20f, 0.012f, 0.28f), wallMat, false);
+            padGo.transform.localEulerAngles = new Vector3(0f, -12f, 0f);
+
+            var screenQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            screenQuad.name = "Datapad_ActiveScreen";
+            Object.DestroyImmediate(screenQuad.GetComponent<Collider>());
+            screenQuad.transform.SetParent(padGo.transform, false);
+            screenQuad.transform.localPosition    = new Vector3(0f, 0.52f, 0f);
+            screenQuad.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            screenQuad.transform.localScale       = new Vector3(0.85f, 0.85f, 1f);
+            var sm = LoadMaterial(screenMat);
+            if (sm) screenQuad.GetComponent<MeshRenderer>().sharedMaterial = sm;
+
+            var ledPad = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ledPad.name = "Datapad_LED";
+            Object.DestroyImmediate(ledPad.GetComponent<Collider>());
+            ledPad.transform.SetParent(padGo.transform, false);
+            ledPad.transform.localPosition = new Vector3(0.35f, 0.6f, 0.42f);
+            ledPad.transform.localScale    = new Vector3(0.08f, 0.08f, 0.08f);
+            var mG = LoadMaterial(ledGreen);
+            if (mG) ledPad.GetComponent<MeshRenderer>().sharedMaterial = mG;
+
+            var penGo = Cylinder("Datapad_Stylus", zoneD, new Vector3(0.48f, 1.015f, 0.24f), new Vector3(90f, 0f, 0f), new Vector3(0.01f, 0.07f, 0.01f), wallMat, false);
+            penGo.transform.localEulerAngles = new Vector3(0f, -12f, 90f);
+
+            // ── 2. Technician Incident Clipboard & Maintenance Sheets ─────────
+            var clipGo = Cube("Technician_Clipboard", zoneD, new Vector3(0.36f, 1.015f, -0.26f), new Vector3(0.22f, 0.012f, 0.30f), wallMat, false);
+            clipGo.transform.localEulerAngles = new Vector3(0f, 8f, 0f);
+
+            Cube("Clipboard_Paper", clipGo.transform, new Vector3(0f, 0.52f, -0.02f), new Vector3(0.90f, 0.10f, 0.90f), cautionMat, false);
+            Cube("Clipboard_Clamp", clipGo.transform, new Vector3(0f, 0.60f, 0.42f),  new Vector3(0.45f, 0.30f, 0.12f), panelMat, false);
+
+            // ── 3. Heavy-Duty Optical Alignment Scanner Tool ──────────────────
+            var scnGo = Cube("Optical_Scanner_Tool", zoneD, new Vector3(0.18f, 1.025f, 0.44f), new Vector3(0.08f, 0.045f, 0.16f), panelMat, false);
+            scnGo.transform.localEulerAngles = new Vector3(0f, 15f, 0f);
+            Cube("Scanner_Rubber_Grip", scnGo.transform, new Vector3(0f, 0f, -0.25f), new Vector3(1.08f, 1.08f, 0.45f), wallMat, false);
+
+            var scnScreen = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            scnScreen.name = "Scanner_Screen";
+            Object.DestroyImmediate(scnScreen.GetComponent<Collider>());
+            scnScreen.transform.SetParent(scnGo.transform, false);
+            scnScreen.transform.localPosition    = new Vector3(0f, 0.52f, 0.15f);
+            scnScreen.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            scnScreen.transform.localScale       = new Vector3(0.70f, 0.45f, 1f);
+            if (sm) scnScreen.GetComponent<MeshRenderer>().sharedMaterial = sm;
+
+            Cylinder("Scanner_Probe_Tip", scnGo.transform, new Vector3(0f, 0f, 0.55f), new Vector3(90f, 0f, 0f), new Vector3(0.3f, 0.15f, 0.3f), wallMat, false);
+
+            // ── 4. Precision Hex Calibration Wrench ───────────────────────────
+            var wrGo = new GameObject("Hex_Calibration_Wrench");
+            wrGo.transform.SetParent(zoneD, false);
+            wrGo.transform.localPosition    = new Vector3(0.16f, 1.012f, 0.26f);
+            wrGo.transform.localEulerAngles = new Vector3(0f, 35f, 0f);
+            Cylinder("Wrench_Shaft", wrGo.transform, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.012f, 0.06f, 0.012f), wallMat, false);
+            Cylinder("Wrench_Handle", wrGo.transform, new Vector3(-0.055f, 0f, 0.02f), new Vector3(90f, 0f, 0f), new Vector3(0.012f, 0.025f, 0.012f), hazardMat, false);
+
+            // ── 5. Pressurized Optical Cleaner Canister ───────────────────────
+            Cylinder("Lens_Cleaner_Canister", zoneD, new Vector3(0.48f, 1.08f, -0.44f), Vector3.zero, new Vector3(0.07f, 0.08f, 0.07f), wallMat, false);
+            Cylinder("Cleaner_Hazard_Band",   zoneD, new Vector3(0.48f, 1.08f, -0.44f), Vector3.zero, new Vector3(0.072f, 0.035f, 0.072f), hazardMat, false);
+            Cylinder("Cleaner_Nozzle_Cap",    zoneD, new Vector3(0.48f, 1.17f, -0.44f), Vector3.zero, new Vector3(0.025f, 0.015f, 0.025f), panelMat, false);
+
+            // ── 6. Under-Desk Sub-Chassis PC Station & Cable Loom ─────────────
+            Cube("UnderDesk_PC_Tower", zoneD, new Vector3(-0.35f, 0.28f, 0.05f), new Vector3(0.24f, 0.54f, 0.46f), wallMat, false);
+            Cube("UnderDesk_PC_Front", zoneD, new Vector3(-0.35f, 0.28f, 0.285f), new Vector3(0.22f, 0.50f, 0.02f), panelMat, false);
+
+            Pipe("Data_Cable_Loom", zoneD, new Vector3(-0.35f, 0.55f, 0.05f), new Vector3(-0.10f, 0.95f, 0.12f), 0.05f, wallMat, false);
+
+            // ── 7. Desk Gooseneck Task Lamp ───────────────────────────────────
+            Cube("TaskLamp_Clamp", zoneD, new Vector3(0.55f, 1.03f, -0.38f), new Vector3(0.06f, 0.06f, 0.06f), wallMat, false);
+            Pipe("TaskLamp_Stem_1", zoneD, new Vector3(0.55f, 1.06f, -0.38f), new Vector3(0.55f, 1.25f, -0.35f), 0.02f, wallMat, false);
+            Pipe("TaskLamp_Stem_2", zoneD, new Vector3(0.55f, 1.25f, -0.35f), new Vector3(0.52f, 1.30f, -0.28f), 0.02f, wallMat, false);
+
+            var hoodGo = Cube("TaskLamp_Hood", zoneD, new Vector3(0.52f, 1.30f, -0.26f), new Vector3(0.08f, 0.05f, 0.12f), wallMat, false);
+            hoodGo.transform.localEulerAngles = new Vector3(35f, 0f, 0f);
+
+            var lampLtGo = new GameObject("TaskLamp_Light");
+            lampLtGo.transform.SetParent(zoneD, false);
+            lampLtGo.transform.localPosition = new Vector3(0.52f, 1.25f, -0.24f);
+            var lampLt = lampLtGo.AddComponent<Light>();
+            lampLt.type      = LightType.Point;
+            lampLt.color     = new Color(1.0f, 0.92f, 0.75f);
+            lampLt.intensity = 0.35f;
+            lampLt.range     = 1.8f;
+        }
+
+        static void CreateWalkwayCableRampsAndFloorDemarcations(Transform root)
+        {
+            var grp = new GameObject("Floor_Demarcations_And_Ramps");
+            grp.transform.SetParent(root, false);
+            var t = grp.transform;
+
+            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
+
+            // ── 1. Walkway Cable Ramp Protector Bridges ───────────────────────
+            var bridge1 = new GameObject("Walkway_CableRamp_Bridge_01");
+            bridge1.transform.SetParent(t, false);
+            bridge1.transform.localPosition    = new Vector3(-2.80f, 0.025f, -1.40f);
+            bridge1.transform.localEulerAngles = new Vector3(0f, 30f, 0f);
+
+            var ch1 = Cube("Ramp_CenterChannel", bridge1.transform, Vector3.zero, new Vector3(0.35f, 0.045f, 1.80f), hazardMat, true);
+            var bc1 = ch1.GetComponent<BoxCollider>();
+            if (bc1) bc1.size = new Vector3(0.70f, 0.035f, 1.80f);
+
+            Cube("Ramp_Approach_Left",  bridge1.transform, new Vector3(-0.25f, -0.010f, 0f), new Vector3(0.18f, 0.025f, 1.80f), wallMat, false);
+            Cube("Ramp_Departure_Right",bridge1.transform, new Vector3( 0.25f, -0.010f, 0f), new Vector3(0.18f, 0.025f, 1.80f), wallMat, false);
+            Cube("Ramp_EndCap_North",   bridge1.transform, new Vector3(0f, 0f,  0.92f), new Vector3(0.68f, 0.048f, 0.05f), wallMat, false);
+            Cube("Ramp_EndCap_South",   bridge1.transform, new Vector3(0f, 0f, -0.92f), new Vector3(0.68f, 0.048f, 0.05f), wallMat, false);
+
+            var bridge2 = new GameObject("Walkway_CableRamp_Bridge_02");
+            bridge2.transform.SetParent(t, false);
+            bridge2.transform.localPosition    = new Vector3(-4.60f, 0.020f, -2.35f);
+            bridge2.transform.localEulerAngles = new Vector3(0f, 30f, 0f);
+
+            var ch2 = Cube("Ramp2_CenterChannel", bridge2.transform, Vector3.zero, new Vector3(0.30f, 0.035f, 1.10f), hazardMat, true);
+            var bc2 = ch2.GetComponent<BoxCollider>();
+            if (bc2) bc2.size = new Vector3(0.60f, 0.030f, 1.10f);
+
+            Cube("Ramp2_Approach_Left",  bridge2.transform, new Vector3(-0.20f, -0.008f, 0f), new Vector3(0.14f, 0.020f, 1.10f), wallMat, false);
+            Cube("Ramp2_Departure_Right",bridge2.transform, new Vector3( 0.20f, -0.008f, 0f), new Vector3(0.14f, 0.020f, 1.10f), wallMat, false);
+
+            // ── 2. Warning Floor Demarcations (Safety Striping Zones) ─────────
+            Cube("Demarc_ZoneB_North", t, new Vector3(-6.35f, 0.006f, -1.75f), new Vector3(2.50f, 0.002f, 0.12f), hazardMat, false);
+            Cube("Demarc_ZoneB_South", t, new Vector3(-6.35f, 0.006f, -4.25f), new Vector3(2.50f, 0.002f, 0.12f), hazardMat, false);
+            Cube("Demarc_ZoneB_East",  t, new Vector3(-5.10f, 0.006f, -3.00f), new Vector3(0.12f, 0.002f, 2.62f), hazardMat, false);
+            Cube("Demarc_ZoneB_Corner_N", t, new Vector3(-5.10f, 0.007f, -1.75f), new Vector3(0.24f, 0.002f, 0.24f), hazardMat, false);
+            Cube("Demarc_ZoneB_Corner_S", t, new Vector3(-5.10f, 0.007f, -4.25f), new Vector3(0.24f, 0.002f, 0.24f), hazardMat, false);
+
+            Cube("Demarc_ZoneC_LaserLeg1", t, new Vector3(-5.50f, 0.006f, 4.35f), new Vector3(0.14f, 0.002f, 3.70f), hazardMat, false);
+            Cube("Demarc_ZoneC_LaserLeg2", t, new Vector3(-1.50f, 0.006f, 6.20f), new Vector3(8.00f, 0.002f, 0.14f), hazardMat, false);
+            Cube("Demarc_ZoneC_LaserLeg3", t, new Vector3( 2.50f, 0.006f, 4.40f), new Vector3(0.14f, 0.002f, 3.60f), hazardMat, false);
+
+            Cube("Demarc_ZoneC_Reflector1_Pad", t, new Vector3(-5.50f, 0.007f, 6.20f), new Vector3(1.10f, 0.002f, 1.10f), hazardMat, false);
+            Cube("Demarc_ZoneC_Reflector2_Pad", t, new Vector3( 2.50f, 0.007f, 6.20f), new Vector3(1.10f, 0.002f, 1.10f), hazardMat, false);
+            Cube("Demarc_ZoneC_Exchanger_Pad",  t, new Vector3( 2.50f, 0.007f, 2.60f), new Vector3(1.20f, 0.002f, 1.20f), hazardMat, false);
+
+            Cube("Demarc_Core_North", t, new Vector3(0f, 0.006f, 1.60f), new Vector3(3.20f, 0.002f, 0.12f), hazardMat, false);
+            Cube("Demarc_Core_South", t, new Vector3(0f, 0.006f, -1.60f), new Vector3(3.20f, 0.002f, 0.12f), hazardMat, false);
+            Cube("Demarc_Core_East",  t, new Vector3(1.60f, 0.006f, 0f), new Vector3(0.12f, 0.002f, 3.20f), hazardMat, false);
+            Cube("Demarc_Core_West_N",t, new Vector3(-1.60f, 0.006f, 0.90f), new Vector3(0.12f, 0.002f, 1.40f), hazardMat, false);
+            Cube("Demarc_Core_West_S",t, new Vector3(-1.60f, 0.006f, -0.90f), new Vector3(0.12f, 0.002f, 1.40f), hazardMat, false);
+
+            Cube("Demarc_Core_Corner_NE", t, new Vector3( 1.60f, 0.007f,  1.60f), new Vector3(0.28f, 0.002f, 0.28f), hazardMat, false);
+            Cube("Demarc_Core_Corner_NW", t, new Vector3(-1.60f, 0.007f,  1.60f), new Vector3(0.28f, 0.002f, 0.28f), hazardMat, false);
+            Cube("Demarc_Core_Corner_SE", t, new Vector3( 1.60f, 0.007f, -1.60f), new Vector3(0.28f, 0.002f, 0.28f), hazardMat, false);
+            Cube("Demarc_Core_Corner_SW", t, new Vector3(-1.60f, 0.007f, -1.60f), new Vector3(0.28f, 0.002f, 0.28f), hazardMat, false);
+
+            Cube("Demarc_ZoneD_North", t, new Vector3(5.30f, 0.006f, -1.65f), new Vector3(1.40f, 0.002f, 0.10f), hazardMat, false);
+            Cube("Demarc_ZoneD_South", t, new Vector3(5.30f, 0.006f, -3.35f), new Vector3(1.40f, 0.002f, 0.10f), hazardMat, false);
+            Cube("Demarc_ZoneD_West",  t, new Vector3(4.60f, 0.006f, -2.50f), new Vector3(0.10f, 0.002f, 1.80f), hazardMat, false);
         }
 
         // ═══════════════════════════════════════════════════════════════

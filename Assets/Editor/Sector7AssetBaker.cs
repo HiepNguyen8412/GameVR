@@ -961,99 +961,643 @@ namespace Sector7.EditorTools
             Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
             Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
             Vector4 fullUv = new Vector4(0.00f, 0.00f, 1.00f, 1.00f);
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
 
+            // 1. Core Armored Bulkhead Slab
             b.AddBox(-1.0f, 0.0f, -0.14f, 1.0f, 3.6f, 0.14f, fullUv, fullUv, steelUv, steelUv, hazardUv, hazardUv);
+            // Top and Bottom Heavy Structural Track Guide Flanges
             b.AddBoxUniformUv(-1.0f, 0.0f, -0.17f, 1.0f, 0.24f, 0.17f, hazardUv);
             b.AddBoxUniformUv(-1.0f, 3.36f, -0.17f, 1.0f, 3.60f, 0.17f, hazardUv);
+            // Left (Wall/Jamb) and Right (Meeting) Vertical Reinforcement Stiffeners
             b.AddBoxUniformUv(-1.0f, 0.24f, -0.165f, -0.84f, 3.36f, 0.165f, steelUv);
             b.AddBoxUniformUv(0.84f, 0.24f, -0.165f, 1.0f, 3.36f, 0.165f, steelUv);
-            b.AddBoxUniformUv(0.58f, 1.45f, -0.185f, 0.98f, 2.15f, 0.185f, steelUv);
-            b.AddBoxUniformUv(-0.76f, 2.65f, -0.16f, 0.76f, 2.82f, 0.16f, steelUv);
-            b.AddBoxUniformUv(-0.76f, 0.78f, -0.16f, 0.76f, 0.95f, 0.16f, steelUv);
+
+            // Heavy Horizontal & Diagonal Armor Cross-Ribs (Front & Rear)
+            b.AddBoxUniformUv(-0.84f, 2.65f, -0.16f, 0.84f, 2.82f, 0.16f, steelUv);
+            b.AddBoxUniformUv(-0.84f, 0.78f, -0.16f, 0.84f, 0.95f, 0.16f, steelUv);
+            b.AddBoxUniformUv(-0.84f, 1.70f, -0.16f, 0.84f, 1.84f, 0.16f, steelUv); // Mid girder
+
+            // 2. Interlocking Bulkhead Teeth along Meeting Edge (x = 1.0f, y = 0.40 to 3.20m)
+            // 5 Heavy interlocking shear wedge teeth protruding at meeting edge
+            float[] toothY = { 0.55f, 1.15f, 1.75f, 2.35f, 2.95f };
+            foreach (float ty in toothY)
+            {
+                // Interlocking tongue tooth lug projecting past x = 1.0f
+                b.AddBoxUniformUv(0.96f, ty - 0.10f, -0.08f, 1.06f, ty + 0.10f, 0.08f, steelUv);
+                // Chamfered leading entry ramps on tooth
+                Vector2 rampA = new Vector2(1.00f, ty - 0.10f);
+                Vector2 rampB = new Vector2(1.06f, ty - 0.07f);
+                Vector2 rampC = new Vector2(1.00f, ty + 0.10f);
+                b.AddExtrudedTriangleZ(rampA, rampB, rampC, -0.075f, 0.075f);
+                // Heavy reinforcement socket collar at tooth base
+                b.AddBoxUniformUv(0.92f, ty - 0.12f, -0.11f, 0.98f, ty + 0.12f, 0.11f, darkUv);
+            }
+            // Recessed mortise mating seal gasket channel between teeth
+            for (int m = 0; m < 4; m++)
+            {
+                float my0 = toothY[m] + 0.10f;
+                float my1 = toothY[m + 1] - 0.10f;
+                b.AddBoxUniformUv(0.95f, my0, -0.06f, 1.00f, my1, 0.06f, darkUv);
+                b.AddCylinderY(0.98f, 0f, my0, my1, 0.025f, 0.025f, 8, 0f, true, true, steelUv); // Seal bead
+            }
+
+            // 3. Top & Bottom Heavy Track Roller Assemblies
+            float[] rollerX = { -0.65f, 0.55f };
+            // Top Track Rollers (y = 3.55 to 3.75m)
+            foreach (float rx in rollerX)
+            {
+                // Dual clevis mounting brackets on top edge
+                b.AddBoxUniformUv(rx - 0.09f, 3.55f, -0.09f, rx + 0.09f, 3.66f, 0.09f, steelUv);
+                // Axle trunnion pin
+                b.AddCylinderZ(rx, 3.68f, -0.11f, 0.11f, 0.022f, 0.022f, 8, 0f, true, true, steelUv);
+                // Flanged heavy track roller wheel
+                b.AddCylinderX(3.68f, 0f, rx - 0.06f, rx + 0.06f, 0.062f, 0.062f, 16, 0f, true, true, steelUv);
+                // Dual wheel retaining flanges
+                b.AddCylinderX(3.68f, 0f, rx - 0.062f, rx - 0.048f, 0.078f, 0.078f, 16, 0f, true, true, steelUv);
+                b.AddCylinderX(3.68f, 0f, rx + 0.048f, rx + 0.062f, 0.078f, 0.078f, 16, 0f, true, true, steelUv);
+            }
+            // Bottom Floor Track Guide Inverted Rollers (y = -0.06 to 0.08m)
+            foreach (float rx in rollerX)
+            {
+                // Roller well bracket
+                b.AddBoxUniformUv(rx - 0.08f, -0.04f, -0.08f, rx + 0.08f, 0.06f, 0.08f, steelUv);
+                b.AddCylinderX(0.01f, 0f, rx - 0.05f, rx + 0.05f, 0.052f, 0.052f, 16, 0f, true, true, steelUv);
+                // Protective track debris scraper plate
+                b.AddBoxUniformUv(rx - 0.10f, -0.02f, -0.09f, rx + 0.10f, 0.02f, 0.09f, hazardUv);
+            }
+
+            // 4. Exposed Hydraulic Cylinder Brackets (Front & Rear Clevis Assemblies)
+            float[] clevisY = { 1.25f, 2.25f };
+            foreach (float cy in clevisY)
+            {
+                // Front Clevis Base Plate (z = 0.14m)
+                b.AddBoxUniformUv(-0.68f, cy - 0.12f, 0.14f, -0.42f, cy + 0.12f, 0.19f, steelUv);
+                // 4 Corner Mounting Hex Bolts on clevis base
+                float[] cbX = { -0.65f, -0.45f };
+                float[] cbY = { cy - 0.09f, cy + 0.09f };
+                foreach (float cx in cbX)
+                {
+                    foreach (float cby in cbY)
+                    {
+                        b.AddCylinderZ(cx, cby, 0.19f, 0.208f, 0.016f, 0.016f, 6, 0f, true, true, steelUv);
+                    }
+                }
+                // Twin Clevis Lugs extending forward
+                b.AddBoxUniformUv(-0.58f, cy - 0.08f, 0.19f, -0.52f, cy + 0.08f, 0.29f, steelUv);
+                b.AddBoxUniformUv(-0.46f, cy - 0.08f, 0.19f, -0.40f, cy + 0.08f, 0.29f, steelUv);
+                // Hardened Vertical Pivot Pin & Retaining Nuts
+                b.AddCylinderY(-0.49f, 0.24f, cy - 0.14f, cy + 0.14f, 0.022f, 0.022f, 10, 0f, true, true, steelUv);
+                b.AddCylinderY(-0.49f, 0.24f, cy + 0.14f, cy + 0.165f, 0.030f, 0.030f, 6, 0f, true, true, steelUv);
+                b.AddCylinderY(-0.49f, 0.24f, cy - 0.165f, cy - 0.14f, 0.030f, 0.030f, 6, 0f, true, true, steelUv);
+                // Hydraulic Cylinder Actuator Eye Rod End
+                b.AddCylinderZ(-0.49f, cy, 0.21f, 0.27f, 0.045f, 0.045f, 12, 0f, true, true, darkUv);
+            }
+
+            // 5. Emergency Manual Override Handwheel (Front Face, x = 0.08m, y = 1.76m)
+            const float whX = 0.08f, whY = 1.76f;
+            // Recessed protective housing bezel on door
+            b.AddCylinderZ(whX, whY, 0.14f, 0.19f, 0.22f, 0.22f, 16, 0f, true, true, steelUv);
+            b.AddCylinderZ(whX, whY, 0.15f, 0.195f, 0.195f, 0.195f, 16, 0f, true, true, darkUv); // Well cavity
+            // Center gearbox hub boss
+            b.AddCylinderZ(whX, whY, 0.19f, 0.24f, 0.055f, 0.055f, 12, 0f, true, true, steelUv);
+            b.AddCylinderZ(whX, whY, 0.24f, 0.275f, 0.024f, 0.024f, 8, 0f, true, true, steelUv); // Shaft
+            // Cast-Steel Manual Override Handwheel (Torus Rim at z = 0.26m)
+            b.AddTorusZ(whX, whY, 0.26f, 0.165f, 0.016f, 16, 8);
+            // 4 Cross-Spokes connecting hub to rim
+            b.AddBoxUniformUv(whX - 0.165f, whY - 0.012f, 0.252f, whX + 0.165f, whY + 0.012f, 0.268f, steelUv);
+            b.AddBoxUniformUv(whX - 0.012f, whY - 0.165f, 0.252f, whX + 0.012f, whY + 0.165f, 0.268f, steelUv);
+            // Center Retaining Hex Bolt & Thrust Washer
+            b.AddCylinderZ(whX, whY, 0.275f, 0.29f, 0.038f, 0.038f, 6, 0f, true, true, steelUv);
+            // Emergency Manual Override Directional Arrow Placard
+            b.AddBoxUniformUv(whX - 0.18f, whY - 0.26f, 0.14f, whX + 0.18f, whY - 0.22f, 0.16f, hazardUv);
+
             b.Save(path);
         }
 
         private static void BuildLaserEmitter(string path)
         {
-            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Laser Emitter Unit (+Z Forward)");
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Heavy Industrial Laser Emitter Unit (+Z Forward)");
             b.BeginObject("LaserEmitter");
-            b.AddBox(-0.24f, -0.28f, -0.42f, 0.24f, 0.26f, -0.18f);
-            b.AddBox(-0.22f, -0.24f, -0.18f, 0.22f, 0.24f, 0.24f);
-            b.AddBox(-0.18f, -0.34f, -0.26f, 0.18f, -0.24f, 0.18f);
-            float[] fins = { -0.14f, 0.0f, 0.14f };
-            foreach (float fx in fins)
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
+
+            // 1. Optical Breadboard Rail Mount Base
+            // Heavy black anodized optical breadboard table plate
+            b.AddBoxUniformUv(-0.25f, -0.38f, -0.46f, 0.25f, -0.32f, 0.40f, steelUv);
+            // Precision dovetail central sliding rail
+            b.AddBoxUniformUv(-0.16f, -0.32f, -0.44f, 0.16f, -0.27f, 0.38f, darkUv);
+            // M6 optical tapped hole grid on breadboard perimeter
+            float[] gridX = { -0.21f, 0.21f };
+            float[] gridZ = { -0.40f, -0.25f, -0.10f, 0.05f, 0.20f, 0.35f };
+            foreach (float gx in gridX)
             {
-                b.AddBox(fx - 0.025f, 0.24f, -0.36f, fx + 0.025f, 0.30f, 0.16f);
+                foreach (float gz in gridZ)
+                {
+                    b.AddCylinderY(gx, gz, -0.322f, -0.318f, 0.012f, 0.012f, 8, 0f, true, true, darkUv);
+                }
             }
-            b.AddBox(-0.26f, -0.12f, -0.12f, -0.22f, 0.12f, 0.14f);
-            b.AddBox(0.22f, -0.12f, -0.12f, 0.26f, 0.12f, 0.14f);
-            b.AddCylinderZ(0f, 0f, 0.24f, 0.38f, 0.15f, 0.125f, 12);
-            b.AddCylinderZ(0f, 0f, 0.38f, 0.58f, 0.095f, 0.095f, 12, 0f, false, false);
-            b.AddCylinderZ(0f, 0f, 0.58f, 0.65f, 0.115f, 0.105f, 12);
+            // Dovetail rail clamp shoes & knurled thumbscrew adjustment locks
+            float[] clampZ = { -0.20f, 0.16f };
+            foreach (float cz in clampZ)
+            {
+                // Left clamp shoe & thumbscrew
+                b.AddBoxUniformUv(-0.21f, -0.28f, cz - 0.04f, -0.15f, -0.20f, cz + 0.04f, steelUv);
+                b.AddCylinderX(-0.24f, cz, -0.27f, -0.21f, 0.018f, 0.018f, 10, 0f, true, true, steelUv);
+                b.AddCylinderX(-0.24f, cz, -0.29f, -0.27f, 0.024f, 0.024f, 12, 0f, true, true, darkUv);
+                // Right clamp shoe & thumbscrew
+                b.AddBoxUniformUv(0.15f, -0.28f, cz - 0.04f, 0.21f, -0.20f, cz + 0.04f, steelUv);
+                b.AddCylinderX(-0.24f, cz, 0.21f, 0.27f, 0.018f, 0.018f, 10, 0f, true, true, steelUv);
+                b.AddCylinderX(-0.24f, cz, 0.27f, 0.29f, 0.024f, 0.024f, 12, 0f, true, true, darkUv);
+            }
+            // Vertical mounting riser blocks
+            b.AddBoxUniformUv(-0.14f, -0.27f, -0.38f, 0.14f, -0.21f, -0.16f, steelUv);
+            b.AddBoxUniformUv(-0.14f, -0.27f, 0.00f, 0.14f, -0.21f, 0.22f, steelUv);
+
+            // 2. Main Laser Resonator Chassis & Cavity Housing
+            b.AddBoxUniformUv(-0.22f, -0.21f, -0.42f, 0.22f, 0.24f, -0.16f, darkUv); // Rear chamber
+            b.AddBoxUniformUv(-0.20f, -0.19f, -0.16f, 0.20f, 0.22f, 0.24f, darkUv);  // Mid chamber
+            // Armored cylindrical resonator tube core
+            b.AddCylinderZ(0f, 0.02f, -0.38f, 0.24f, 0.145f, 0.145f, 16, 0f, true, true, steelUv);
+
+            // Top Longitudinal Extruded Cooling Fin Blades
+            float[] topFinsX = { -0.15f, -0.075f, 0.0f, 0.075f, 0.15f };
+            foreach (float tfx in topFinsX)
+            {
+                b.AddBoxUniformUv(tfx - 0.012f, 0.22f, -0.36f, tfx + 0.012f, 0.31f, 0.20f, steelUv);
+            }
+            // Side diagnostic sensor pods
+            b.AddBoxUniformUv(-0.25f, -0.08f, -0.10f, -0.20f, 0.12f, 0.14f, steelUv);
+            b.AddBoxUniformUv(0.20f, -0.08f, -0.10f, 0.25f, 0.12f, 0.14f, steelUv);
+            // Diagnostic status LED bezels on side pod
+            b.AddCylinderX(0.06f, 0.02f, 0.25f, 0.265f, 0.016f, 0.016f, 8, 0f, true, true, steelUv);
+            b.AddCylinderX(-0.02f, 0.02f, 0.25f, 0.265f, 0.016f, 0.016f, 8, 0f, true, true, steelUv);
+
+            // 3. Layered Heat Sink Cooling Fins Along Barrel (+Z from 0.24 to 0.58)
+            // Barrel root transitional cone
+            b.AddCylinderZ(0f, 0f, 0.24f, 0.28f, 0.15f, 0.125f, 16, 0f, true, true, steelUv);
+            // Main barrel inner cylinder
+            b.AddCylinderZ(0f, 0f, 0.28f, 0.58f, 0.090f, 0.090f, 16, 0f, false, false, darkUv);
+            // 7 Radial Annular Cooling Fin Disks along barrel
+            for (int i = 0; i < 7; i++)
+            {
+                float fz = 0.295f + i * 0.038f;
+                // Outer cooling fin disk
+                b.AddCylinderZ(0f, 0f, fz - 0.005f, fz + 0.005f, 0.150f, 0.150f, 16, 0f, true, true, steelUv);
+                // Spacer hub ring
+                b.AddCylinderZ(0f, 0f, fz + 0.005f, fz + 0.033f, 0.102f, 0.102f, 12, 0f, false, false, darkUv);
+            }
+            // 4 Longitudinal fin tie-rods binding the heat sink assembly
+            float[] tieAngles = { Mathf.PI * 0.25f, Mathf.PI * 0.75f, Mathf.PI * 1.25f, Mathf.PI * 1.75f };
+            foreach (float ta in tieAngles)
+            {
+                float tx = Mathf.Cos(ta) * 0.138f;
+                float ty = Mathf.Sin(ta) * 0.138f;
+                b.AddCylinderZ(tx, ty, 0.28f, 0.57f, 0.008f, 0.008f, 8, 0f, true, true, steelUv);
+                // Front and rear tie-rod acorn nuts
+                b.AddCylinderZ(tx, ty, 0.57f, 0.582f, 0.014f, 0.014f, 6, 0f, true, true, steelUv);
+                b.AddCylinderZ(tx, ty, 0.268f, 0.28f, 0.014f, 0.014f, 6, 0f, true, true, steelUv);
+            }
+
+            // 4. Front Focus Lens Collar & Optical Aperture (z = 0.58 to 0.72)
+            // Heavy knurled focus adjustment collar sleeve
+            b.AddCylinderZ(0f, 0f, 0.58f, 0.65f, 0.125f, 0.125f, 16, 0f, true, true, steelUv);
+            // Knurled grip ribs around focus collar
+            for (int k = 0; k < 12; k++)
+            {
+                float ka = k * Mathf.PI / 6f;
+                float kx = Mathf.Cos(ka) * 0.125f;
+                float ky = Mathf.Sin(ka) * 0.125f;
+                b.AddCylinderZ(kx, ky, 0.585f, 0.645f, 0.008f, 0.008f, 6, 0f, true, true, darkUv);
+            }
+            // Stepped lens retention bezel ring
+            b.AddCylinderZ(0f, 0f, 0.65f, 0.685f, 0.118f, 0.105f, 16, 0f, true, true, steelUv);
+            // Optical focal aperture crown
+            b.AddCylinderZ(0f, 0f, 0.685f, 0.710f, 0.105f, 0.088f, 16, 0f, true, true, darkUv);
+            // Anti-reflective Coated Optical Focal Lens Disk (inset into nozzle tip)
+            b.AddCylinderZ(0f, 0f, 0.695f, 0.702f, 0.082f, 0.082f, 16, 0f, true, true, steelUv);
+
+            // 5. High-Voltage Conduit Inlet & Rear Power Service Housing
+            const float rearZ = -0.42f;
+            // High-voltage junction gland boss
+            b.AddCylinderZ(0f, -0.04f, -0.46f, rearZ, 0.065f, 0.065f, 6, 0f, true, true, steelUv);
+            // Hexagonal packing gland nut
+            b.AddCylinderZ(0f, -0.04f, -0.50f, -0.46f, 0.054f, 0.054f, 6, 0f, true, true, steelUv);
+            // Flexible armored high-voltage conduit cable sleeve entering rear
+            b.AddCylinderZ(0f, -0.04f, -0.62f, -0.50f, 0.036f, 0.036f, 12, 0f, true, true, darkUv);
+            // Corrugated conduit ribs
+            for (int r = 0; r < 4; r++)
+            {
+                float rz = -0.52f - r * 0.025f;
+                b.AddCylinderZ(0f, -0.04f, rz - 0.006f, rz + 0.006f, 0.042f, 0.042f, 10, 0f, true, true, steelUv);
+            }
+            // Rear service warning plate & ground grounding lug
+            b.AddBoxUniformUv(-0.16f, 0.08f, rearZ - 0.015f, 0.16f, 0.18f, rearZ, hazardUv);
+            b.AddCylinderZ(0.12f, -0.12f, -0.44f, rearZ, 0.018f, 0.018f, 6, 0f, true, true, steelUv);
+
             b.Save(path);
         }
 
         private static void BuildLaserReflector(string path)
         {
-            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Optical Reflector Pedestal and Mirror Frame");
-            b.BeginObject("Pedestal");
-            b.AddCylinderY(0f, 0f, 0.00f, 0.12f, 0.34f, 0.30f, 8, Mathf.PI / 8f);
-            b.AddCylinderY(0f, 0f, 0.12f, 0.78f, 0.17f, 0.12f, 8, Mathf.PI / 8f, false, false);
-            b.AddCylinderY(0f, 0f, 0.78f, 0.90f, 0.21f, 0.21f, 12);
-            b.AddBox(-0.16f, 0.90f, -0.09f, 0.16f, 0.95f, 0.09f);
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Precision Optical Reflector Pedestal and Gimbal Mirror");
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
 
+            // ──────────────────────────────────────────
+            // Object 1: Heavy Bolted Pedestal & Base Turret
+            // ──────────────────────────────────────────
+            b.BeginObject("Pedestal");
+
+            // 1. Heavy Bolted Base Foundation Flange (Octagonal Footing)
+            b.AddCylinderY(0f, 0f, 0.00f, 0.06f, 0.42f, 0.40f, 12, 0f, true, true, steelUv);
+            b.AddCylinderY(0f, 0f, 0.06f, 0.14f, 0.40f, 0.34f, 12, 0f, true, true, steelUv);
+            // 8 Heavy Perimeter Anchor Bolts with Washers
+            for (int i = 0; i < 8; i++)
+            {
+                float ba = (i * 0.25f + 0.125f) * Mathf.PI;
+                float bx = Mathf.Cos(ba) * 0.36f;
+                float bz = Mathf.Sin(ba) * 0.36f;
+                b.AddCylinderY(bx, bz, 0.14f, 0.150f, 0.034f, 0.034f, 8, 0f, true, true, steelUv); // Washer
+                b.AddCylinderY(bx, bz, 0.15f, 0.178f, 0.024f, 0.024f, 6, 0f, true, true, steelUv); // Hex Bolt
+            }
+            // 4 Heavy Gusset Stiffener Ribs bracing central column
+            for (int g = 0; g < 4; g++)
+            {
+                float ga = g * Mathf.PI * 0.5f;
+                float gx = Mathf.Cos(ga);
+                float gz = Mathf.Sin(ga);
+                Vector2 ptA = new Vector2(gx * 0.15f, gz * 0.15f);
+                Vector2 ptB = new Vector2(gx * 0.34f, gz * 0.34f);
+                Vector2 ptC = new Vector2(gx * 0.15f, gz * 0.15f);
+                b.AddExtrudedTriangleY(new Vector2(gx * 0.15f - gz * 0.015f, gz * 0.15f + gx * 0.015f),
+                                       new Vector2(gx * 0.34f - gz * 0.015f, gz * 0.34f + gx * 0.015f),
+                                       new Vector2(gx * 0.15f + gz * 0.015f, gz * 0.15f - gx * 0.015f),
+                                       0.14f, 0.48f);
+            }
+
+            // 2. Central Column & Azimuth Housing
+            b.AddCylinderY(0f, 0f, 0.14f, 0.68f, 0.18f, 0.14f, 16, 0f, false, false, darkUv);
+            b.AddCylinderY(0f, 0f, 0.68f, 0.74f, 0.15f, 0.19f, 16, 0f, true, true, steelUv); // Column crown
+
+            // 3. Base Rotational Gear Teeth Ring & Azimuth Dial
+            b.AddCylinderY(0f, 0f, 0.74f, 0.86f, 0.22f, 0.22f, 20, 0f, true, true, steelUv);
+            // 18 Radial Spur Gear Teeth around Azimuth Turret Ring
+            for (int t = 0; t < 18; t++)
+            {
+                float ta = t * 2f * Mathf.PI / 18f;
+                float tca = Mathf.Cos(ta), tsa = Mathf.Sin(ta);
+                float rInner = 0.218f, rOuter = 0.245f;
+                Vector3 tg0 = new Vector3(tca * rInner - tsa * 0.018f, 0.76f, tsa * rInner + tca * 0.018f);
+                Vector3 tg1 = new Vector3(tca * rInner + tsa * 0.018f, 0.76f, tsa * rInner - tca * 0.018f);
+                Vector3 tg2 = new Vector3(tca * rOuter + tsa * 0.012f, 0.76f, tsa * rOuter - tca * 0.012f);
+                Vector3 tg3 = new Vector3(tca * rOuter - tsa * 0.012f, 0.76f, tsa * rOuter + tca * 0.012f);
+                b.AddQuad(tg0, tg1, tg2, tg3, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f), Vector3.up);
+                Vector3 tg0Top = tg0 + Vector3.up * 0.08f;
+                Vector3 tg1Top = tg1 + Vector3.up * 0.08f;
+                Vector3 tg2Top = tg2 + Vector3.up * 0.08f;
+                Vector3 tg3Top = tg3 + Vector3.up * 0.08f;
+                b.AddQuad(tg3Top, tg2Top, tg1Top, tg0Top, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f), new Vector2(0f, 0f), Vector3.down);
+                b.AddQuad(tg3, tg2, tg2Top, tg3Top, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector3(tca, 0f, tsa));
+            }
+            // Azimuth Angle Vernier Scale Marker
+            b.AddBoxUniformUv(-0.02f, 0.86f, 0.22f, 0.02f, 0.90f, 0.25f, hazardUv);
+
+            // 4. Upper Rotating Gimbal Turret Fork / Yoke (y = 0.86 to 1.34)
+            b.AddCylinderY(0f, 0f, 0.86f, 0.94f, 0.25f, 0.25f, 16, 0f, true, true, steelUv);
+            b.AddBoxUniformUv(-0.36f, 0.92f, -0.07f, 0.36f, 0.98f, 0.07f, steelUv); // Yoke crossbar
+            // Left & Right Heavy Yoke Arms
+            b.AddBoxUniformUv(-0.39f, 0.98f, -0.06f, -0.33f, 1.32f, 0.06f, steelUv);
+            b.AddBoxUniformUv(0.33f, 0.98f, -0.06f, 0.39f, 1.32f, 0.06f, steelUv);
+            // Left Trunnion Bearing Hub (y = 1.20m)
+            b.AddCylinderX(1.20f, 0f, -0.44f, -0.32f, 0.052f, 0.052f, 12, 0f, true, true, steelUv);
+            b.AddCylinderX(1.20f, 0f, -0.45f, -0.44f, 0.038f, 0.038f, 8, 0f, true, true, darkUv);
+            // Right Trunnion Bearing Hub
+            b.AddCylinderX(1.20f, 0f, 0.32f, 0.44f, 0.052f, 0.052f, 12, 0f, true, true, steelUv);
+
+            // 5. Precision Micrometer Adjustment Dials (Right Side Trunnion Assembly)
+            // Micrometer clamp bracket
+            b.AddBoxUniformUv(0.36f, 1.14f, 0.05f, 0.44f, 1.26f, 0.14f, steelUv);
+            // Fixed Vernier Thimble Barrel
+            b.AddCylinderX(1.20f, 0.095f, 0.44f, 0.52f, 0.022f, 0.022f, 12, 0f, true, true, steelUv);
+            // Rotating Micrometer Adjustment Drum with Graduated Scale
+            b.AddCylinderX(1.20f, 0.095f, 0.52f, 0.585f, 0.028f, 0.028f, 16, 0f, true, true, darkUv);
+            // Knurled Fine-Pitch Thimble Knob
+            b.AddCylinderX(1.20f, 0.095f, 0.585f, 0.615f, 0.024f, 0.024f, 12, 0f, true, true, steelUv);
+            // Ratchet Stop End Cap
+            b.AddCylinderX(1.20f, 0.095f, 0.615f, 0.635f, 0.016f, 0.016f, 8, 0f, true, true, darkUv);
+
+            // ──────────────────────────────────────────
+            // Object 2: Gimbal Mounting Ring & Mirror Frame
+            // ──────────────────────────────────────────
             b.BeginObject("MirrorFrame");
-            b.AddBox(-0.34f, 0.98f, -0.02f, 0.34f, 1.42f, 0.02f);
-            b.AddBox(-0.38f, 0.95f, -0.032f, 0.38f, 0.99f, 0.032f);
-            b.AddBox(-0.38f, 1.41f, -0.032f, 0.38f, 1.45f, 0.032f);
-            b.AddBox(-0.38f, 0.99f, -0.032f, -0.34f, 1.41f, 0.032f);
-            b.AddBox(0.34f, 0.99f, -0.032f, 0.38f, 1.41f, 0.032f);
+
+            // Gimbal Circular Gimbal Ring surrounding mirror
+            b.AddTorusZ(0f, 1.20f, 0f, 0.34f, 0.024f, 20, 8);
+            // Trunnion mounting blocks on gimbal ring at x = ±0.34, y = 1.20
+            b.AddBoxUniformUv(-0.35f, 1.16f, -0.04f, -0.31f, 1.24f, 0.04f, steelUv);
+            b.AddBoxUniformUv(0.31f, 1.16f, -0.04f, 0.35f, 1.24f, 0.04f, steelUv);
+
+            // Heavy Chamfered Optical Mirror Frame Chassis
+            b.AddBoxUniformUv(-0.32f, 0.98f, -0.025f, 0.32f, 1.42f, 0.025f, darkUv); // Mirror back substrate
+            // Outer Frame Bezel Border
+            b.AddBoxUniformUv(-0.36f, 0.94f, -0.035f, 0.36f, 0.98f, 0.035f, steelUv); // Bottom border
+            b.AddBoxUniformUv(-0.36f, 1.42f, -0.035f, 0.36f, 1.46f, 0.035f, steelUv); // Top border
+            b.AddBoxUniformUv(-0.36f, 0.98f, -0.035f, -0.32f, 1.42f, 0.035f, steelUv); // Left border
+            b.AddBoxUniformUv(0.32f, 0.98f, -0.035f, 0.36f, 1.42f, 0.035f, steelUv);  // Right border
+
+            // 4 Corner Retention Clamp Brackets with Cap Screws
+            float[] clX = { -0.34f, 0.34f };
+            float[] clY = { 0.96f, 1.44f };
+            foreach (float cx in clX)
+            {
+                foreach (float cy in clY)
+                {
+                    b.AddBoxUniformUv(cx - 0.025f, cy - 0.025f, 0.030f, cx + 0.025f, cy + 0.025f, 0.042f, steelUv);
+                    b.AddCylinderZ(cx, cy, 0.042f, 0.048f, 0.012f, 0.012f, 6, 0f, true, true, steelUv);
+                }
+            }
+
+            // Rear Structural Cross Truss & Thermal Heat Dissipation Ribs
+            b.AddBoxUniformUv(-0.30f, 1.185f, -0.055f, 0.30f, 1.215f, -0.025f, steelUv);
+            b.AddBoxUniformUv(-0.015f, 1.00f, -0.055f, 0.015f, 1.40f, -0.025f, steelUv);
+            b.AddCylinderZ(0f, 1.20f, -0.065f, -0.025f, 0.060f, 0.060f, 12, 0f, true, true, darkUv); // Center optical boss
+
             b.Save(path);
         }
 
         private static void BuildCoolantReceiver(string path)
         {
-            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Coolant Intake Exchanger");
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Cryogenic Coolant Exchanger & Thermal Receptor");
             b.BeginObject("CoolantReceiver");
-            b.AddBox(-0.82f, 0.00f, -0.52f, 0.82f, 0.16f, 0.52f);
-            b.AddBox(-0.75f, 0.16f, -0.46f, 0.75f, 2.00f, 0.46f);
-            b.AddBox(-0.66f, 2.00f, -0.40f, 0.66f, 2.20f, 0.40f);
-            b.AddCylinderY(-0.56f, -0.28f, 0.20f, 1.94f, 0.18f, 0.18f, 12);
-            b.AddCylinderY(0.56f, -0.28f, 0.20f, 1.94f, 0.18f, 0.18f, 12);
-            b.AddBox(-0.28f, 0.92f, -0.53f, 0.28f, 1.48f, -0.46f);
-            b.AddCylinderZ(0.0f, 1.20f, -0.58f, -0.52f, 0.18f, 0.21f, 12);
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
+
+            // 1. Heavy Base Skid & Seismic Foundation
+            b.AddBoxUniformUv(-0.86f, 0.00f, -0.54f, 0.86f, 0.16f, 0.54f, steelUv);
+            // Skid footer beams
+            b.AddBoxUniformUv(-0.88f, 0.00f, -0.56f, -0.76f, 0.18f, 0.56f, steelUv);
+            b.AddBoxUniformUv(0.76f, 0.00f, -0.56f, 0.88f, 0.18f, 0.56f, steelUv);
+            // 4 Base anchor bolt flanges
+            float[] bBoltX = { -0.80f, 0.80f };
+            float[] bBoltZ = { -0.48f, 0.48f };
+            foreach (float bx in bBoltX)
+            {
+                foreach (float bz in bBoltZ)
+                {
+                    b.AddCylinderY(bx, bz, 0.16f, 0.19f, 0.032f, 0.032f, 6, 0f, true, true, steelUv);
+                }
+            }
+
+            // 2. Main Heat Exchanger Housing & Core Radiator Grids
+            b.AddBoxUniformUv(-0.76f, 0.16f, -0.46f, 0.76f, 2.02f, 0.46f, darkUv);
+            b.AddBoxUniformUv(-0.68f, 2.02f, -0.40f, 0.68f, 2.22f, 0.40f, steelUv); // Top crown
+            // Vertical structural corner reinforcements
+            b.AddBoxUniformUv(-0.78f, 0.16f, -0.48f, -0.72f, 2.04f, -0.42f, steelUv);
+            b.AddBoxUniformUv(0.72f, 0.16f, -0.48f, 0.78f, 2.04f, -0.42f, steelUv);
+            b.AddBoxUniformUv(-0.78f, 0.16f, 0.42f, -0.72f, 2.04f, 0.48f, steelUv);
+            b.AddBoxUniformUv(0.72f, 0.16f, 0.42f, 0.78f, 2.04f, 0.48f, steelUv);
+
+            // Rear cooling radiator core grille slats
+            for (int s = 0; s < 6; s++)
+            {
+                float sy = 0.50f + s * 0.24f;
+                b.AddBoxUniformUv(-0.60f, sy, 0.46f, 0.60f, sy + 0.12f, 0.49f, steelUv);
+            }
+
+            // 3. Dual Cryogenic Accumulator Expansion Columns (Front Flanks)
+            float[] colX = { -0.56f, 0.56f };
+            const float colZ = -0.28f;
+            foreach (float cx in colX)
+            {
+                // Bottom mounting saddle
+                b.AddCylinderY(cx, colZ, 0.16f, 0.22f, 0.21f, 0.21f, 12, 0f, true, true, steelUv);
+                // Main insulated cryogenic tank cylinder
+                b.AddCylinderY(cx, colZ, 0.22f, 1.94f, 0.18f, 0.18f, 16, 0f, false, false, darkUv);
+                // Top domed pressure head
+                b.AddCylinderY(cx, colZ, 1.94f, 2.06f, 0.18f, 0.10f, 16, 0f, true, true, steelUv);
+                // Heavy thermal insulation retention clamp bands
+                float[] bandY = { 0.55f, 1.05f, 1.55f };
+                foreach (float by in bandY)
+                {
+                    b.AddCylinderY(cx, colZ, by - 0.025f, by + 0.025f, 0.195f, 0.195f, 16, 0f, true, true, steelUv);
+                    // Clamping bolt flange on band
+                    b.AddBoxUniformUv(cx - 0.03f, by - 0.03f, colZ - 0.23f, cx + 0.03f, by + 0.03f, colZ - 0.19f, steelUv);
+                }
+            }
+
+            // 4. Frosted Coolant Pipe Manifold (Top Header & Lower Return Loops)
+            // Upper horizontal high-pressure manifold header
+            b.AddCylinderX(1.82f, colZ, -0.66f, 0.66f, 0.065f, 0.065f, 16, 0f, true, true, steelUv);
+            // Lower horizontal return manifold header
+            b.AddCylinderX(0.38f, colZ, -0.66f, 0.66f, 0.065f, 0.065f, 16, 0f, true, true, steelUv);
+            // 4 Pipe coupling connection flanges with bolts
+            float[] flangeX = { -0.46f, 0.46f };
+            foreach (float fx in flangeX)
+            {
+                b.AddCylinderX(1.82f, colZ, fx - 0.025f, fx + 0.025f, 0.095f, 0.095f, 8, 0f, true, true, steelUv);
+                b.AddCylinderX(0.38f, colZ, fx - 0.025f, fx + 0.025f, 0.095f, 0.095f, 8, 0f, true, true, steelUv);
+            }
+            // Vertical interconnecting bypass riser pipe
+            b.AddCylinderY(0f, -0.42f, 0.38f, 1.82f, 0.042f, 0.042f, 12, 0f, true, true, steelUv);
+            // Elbow joints bridging vertical pipe into upper and lower manifolds
+            b.AddCylinderZ(0f, 1.82f, -0.42f, colZ, 0.045f, 0.045f, 10, 0f, true, true, steelUv);
+            b.AddCylinderZ(0f, 0.38f, -0.42f, colZ, 0.045f, 0.045f, 10, 0f, true, true, steelUv);
+
+            // 5. Analog Pressure Dial & Monitoring Gauge (Front Face, Left Side)
+            const float dialX = -0.32f, dialY = 1.58f;
+            // Gauge mounting boss
+            b.AddCylinderZ(dialX, dialY, -0.48f, -0.46f, 0.10f, 0.10f, 6, 0f, true, true, steelUv);
+            // Cylindrical gauge casing
+            b.AddCylinderZ(dialX, dialY, -0.54f, -0.48f, 0.092f, 0.092f, 16, 0f, false, false, steelUv);
+            // Chrome bezel retaining ring
+            b.AddCylinderZ(dialX, dialY, -0.56f, -0.54f, 0.098f, 0.086f, 16, 0f, true, false, steelUv);
+            // Inset dial face plate
+            b.AddCylinderZ(dialX, dialY, -0.545f, -0.540f, 0.078f, 0.078f, 12, 0f, true, true, darkUv);
+            // 3D Dial Needle Indicator (red pointer at ~60° reading operating cryogenic pressure)
+            b.AddBoxUniformUv(dialX - 0.005f, dialY - 0.005f, -0.550f, dialX + 0.042f, dialY + 0.045f, -0.545f, steelUv);
+            b.AddCylinderZ(dialX, dialY, -0.552f, -0.545f, 0.012f, 0.012f, 8, 0f, true, true, steelUv);
+
+            // 6. Cryogenic Purge Valve Stem & Handwheel (Front Face, Right Side)
+            const float valveX = 0.32f, valveY = 1.62f;
+            // Hexagonal valve body & bonnet boss
+            b.AddCylinderZ(valveX, valveY, -0.52f, -0.46f, 0.052f, 0.052f, 6, 0f, true, true, steelUv);
+            // Packing gland nut
+            b.AddCylinderZ(valveX, valveY, -0.56f, -0.52f, 0.042f, 0.042f, 6, 0f, true, true, steelUv);
+            // Threaded valve stem rod
+            b.AddCylinderZ(valveX, valveY, -0.63f, -0.56f, 0.020f, 0.020f, 10, 0f, true, true, steelUv);
+            // 4-Spoke Cryogenic Purge Handwheel (Torus Rim at z = -0.63f)
+            b.AddTorusZ(valveX, valveY, -0.63f, 0.072f, 0.011f, 14, 6);
+            // Handwheel cross-spokes
+            b.AddBoxUniformUv(valveX - 0.072f, valveY - 0.008f, -0.636f, valveX + 0.072f, valveY + 0.008f, -0.624f, steelUv);
+            b.AddBoxUniformUv(valveX - 0.008f, valveY - 0.072f, -0.636f, valveX + 0.008f, valveY + 0.072f, -0.624f, steelUv);
+            b.AddCylinderZ(valveX, valveY, -0.642f, -0.624f, 0.022f, 0.022f, 8, 0f, true, true, steelUv); // Wheel center hub
+            // Down-facing purge exhaust vent nozzle
+            b.AddCylinderY(valveX, -0.49f, 1.48f, 1.58f, 0.028f, 0.028f, 8, 0f, true, true, steelUv);
+            b.AddCylinderY(valveX, -0.49f, 1.45f, 1.48f, 0.035f, 0.035f, 8, 0f, true, true, steelUv); // Nozzle lip
+
+            // 7. Reinforced Optical Sensor Frame & Thermal Receptor Lens (Center, y = 1.20m, z = -0.52 to -0.60m)
+            const float lensY = 1.20f;
+            // Octagonal armored sensor frame casing
+            b.AddCylinderZ(0f, lensY, -0.54f, -0.46f, 0.28f, 0.30f, 8, Mathf.PI / 8f, true, true, steelUv);
+            // 4 Reinforced corner gusset brackets with hex bolts
+            for (int k = 0; k < 4; k++)
+            {
+                float ka = (k * 0.5f + 0.25f) * Mathf.PI;
+                float kx = Mathf.Cos(ka) * 0.28f;
+                float ky = lensY + Mathf.Sin(ka) * 0.28f;
+                b.AddBoxUniformUv(kx - 0.03f, ky - 0.03f, -0.55f, kx + 0.03f, ky + 0.03f, -0.46f, steelUv);
+                b.AddCylinderZ(kx, ky, -0.565f, -0.55f, 0.016f, 0.016f, 6, 0f, true, true, steelUv); // Corner Bolt
+            }
+            // Stepped protective sensor aperture shroud
+            b.AddCylinderZ(0f, lensY, -0.58f, -0.54f, 0.21f, 0.25f, 16, 0f, true, true, steelUv);
+            b.AddCylinderZ(0f, lensY, -0.61f, -0.58f, 0.19f, 0.21f, 16, 0f, true, true, darkUv);
+            // Target Optical Receptor Lens (laser impact target surface)
+            b.AddCylinderZ(0f, lensY, -0.58f, -0.55f, 0.165f, 0.165f, 16, 0f, true, true, steelUv);
+            // 3 Thermal Sensor Probes / Thermocouple pins surrounding lens
+            float[] probeAngles = { 0f, Mathf.PI * 0.66f, Mathf.PI * 1.33f };
+            foreach (float pa in probeAngles)
+            {
+                float px = Mathf.Cos(pa) * 0.215f;
+                float py = lensY + Mathf.Sin(pa) * 0.215f;
+                b.AddCylinderZ(px, py, -0.62f, -0.54f, 0.016f, 0.016f, 8, 0f, true, true, steelUv);
+                b.AddCylinderZ(px, py, -0.63f, -0.62f, 0.008f, 0.008f, 6, 0f, true, true, steelUv);
+            }
+
             b.Save(path);
         }
 
         private static void BuildSecurityTerminal(string path)
         {
-            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Security Terminal (-Z Front)");
-            b.BeginObject("TerminalChassis");
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Security Mainframe Terminal (-Z Front)");
             Vector4 darkUv = new Vector4(0.08f, 0.08f, 0.14f, 0.14f);
+            Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
             Vector2 d0 = new Vector2(0.08f, 0.08f), d1 = new Vector2(0.14f, 0.08f), d2 = new Vector2(0.14f, 0.14f), d3 = new Vector2(0.08f, 0.14f);
 
-            b.AddBoxUniformUv(-0.38f, 0.00f, -0.24f, 0.38f, 0.06f, 0.24f, darkUv);
+            // ──────────────────────────────────────────
+            // Object 1: Terminal Chassis, Frame & Accessories
+            // ──────────────────────────────────────────
+            b.BeginObject("TerminalChassis");
+
+            // 1. Heavy Console Base & Rubber Mounting Feet
+            b.AddBoxUniformUv(-0.40f, 0.00f, -0.26f, 0.40f, 0.06f, 0.26f, steelUv);
+            float[] footX = { -0.36f, 0.36f };
+            float[] footZ = { -0.22f, 0.22f };
+            foreach (float fx in footX)
+            {
+                foreach (float fz in footZ)
+                {
+                    b.AddCylinderY(fx, fz, -0.015f, 0.00f, 0.028f, 0.028f, 8, 0f, true, true, darkUv);
+                }
+            }
+
+            // 2. Sloped Keyboard Deck & Housing
             const float wk = 0.36f;
-            b.AddQuad(new Vector3(-wk, 0.06f, -0.40f), new Vector3(wk, 0.06f, -0.40f), new Vector3(wk, 0.13f, -0.14f), new Vector3(-wk, 0.13f, -0.14f),
+            b.AddQuad(new Vector3(-wk, 0.06f, -0.42f), new Vector3(wk, 0.06f, -0.42f), new Vector3(wk, 0.13f, -0.14f), new Vector3(-wk, 0.13f, -0.14f),
                 d0, d1, d2, d3, new Vector3(0f, 0.96f, -0.26f));
-            b.AddQuad(new Vector3(-wk, 0.00f, -0.40f), new Vector3(wk, 0.00f, -0.40f), new Vector3(wk, 0.06f, -0.40f), new Vector3(-wk, 0.06f, -0.40f),
+            b.AddQuad(new Vector3(-wk, 0.00f, -0.42f), new Vector3(wk, 0.00f, -0.42f), new Vector3(wk, 0.06f, -0.42f), new Vector3(-wk, 0.06f, -0.42f),
                 d0, d1, d2, d3, Vector3.back);
-            b.AddQuad(new Vector3(-wk, 0.00f, -0.14f), new Vector3(wk, 0.00f, -0.14f), new Vector3(wk, 0.00f, -0.40f), new Vector3(-wk, 0.00f, -0.40f),
+            b.AddQuad(new Vector3(-wk, 0.00f, -0.14f), new Vector3(wk, 0.00f, -0.14f), new Vector3(wk, 0.00f, -0.42f), new Vector3(-wk, 0.00f, -0.42f),
                 d0, d1, d2, d3, Vector3.down);
-            b.AddQuad(new Vector3(-wk, 0.00f, -0.40f), new Vector3(-wk, 0.06f, -0.40f), new Vector3(-wk, 0.13f, -0.14f), new Vector3(-wk, 0.00f, -0.14f),
+            b.AddQuad(new Vector3(-wk, 0.00f, -0.42f), new Vector3(-wk, 0.06f, -0.42f), new Vector3(-wk, 0.13f, -0.14f), new Vector3(-wk, 0.00f, -0.14f),
                 d0, d1, d2, d3, Vector3.left);
-            b.AddQuad(new Vector3(wk, 0.00f, -0.14f), new Vector3(wk, 0.13f, -0.14f), new Vector3(wk, 0.06f, -0.40f), new Vector3(wk, 0.00f, -0.40f),
+            b.AddQuad(new Vector3(wk, 0.00f, -0.14f), new Vector3(wk, 0.13f, -0.14f), new Vector3(wk, 0.06f, -0.42f), new Vector3(wk, 0.00f, -0.42f),
                 d0, d1, d2, d3, Vector3.right);
 
-            b.AddBoxUniformUv(-0.22f, 0.06f, -0.14f, 0.22f, 0.20f, 0.14f, darkUv);
-            b.AddBoxUniformUv(-0.40f, 0.18f, -0.05f, 0.40f, 0.72f, 0.24f, darkUv);
-            b.AddBoxUniformUv(-0.28f, 0.24f, 0.24f, 0.28f, 0.62f, 0.30f, darkUv);
+            // Ergonomic Palm Rest Ridge along front edge
+            b.AddBoxUniformUv(-0.35f, 0.06f, -0.42f, 0.35f, 0.075f, -0.38f, steelUv);
 
+            // 3. Physical Keyboard Block with 3D Keycaps
+            // Recessed keyboard tray
+            b.AddBoxUniformUv(-0.32f, 0.065f, -0.37f, 0.32f, 0.080f, -0.16f, darkUv);
+            // Spacebar Key
+            b.AddBoxUniformUv(-0.11f, 0.082f, -0.365f, 0.11f, 0.098f, -0.335f, steelUv);
+            // Main Alphanumeric Key Grid (3 rows x 9 columns)
+            for (int row = 0; row < 3; row++)
+            {
+                float kz = -0.315f + row * 0.045f;
+                float ky = 0.085f + row * 0.015f;
+                for (int col = 0; col < 8; col++)
+                {
+                    float kx = -0.30f + col * 0.046f;
+                    b.AddBoxUniformUv(kx, ky, kz, kx + 0.034f, ky + 0.014f, kz + 0.034f, steelUv);
+                }
+            }
+            // Numeric Keypad Cluster (Right side, 3 rows x 3 columns)
+            for (int r = 0; r < 3; r++)
+            {
+                float nz = -0.315f + r * 0.045f;
+                float ny = 0.085f + r * 0.015f;
+                for (int c = 0; c < 3; c++)
+                {
+                    float nx = 0.115f + c * 0.044f;
+                    b.AddBoxUniformUv(nx, ny, nz, nx + 0.032f, ny + 0.014f, nz + 0.032f, steelUv);
+                }
+            }
+            // Top Function Key Row
+            for (int f = 0; f < 6; f++)
+            {
+                float fx = -0.28f + f * 0.068f;
+                b.AddBoxUniformUv(fx, 0.125f, -0.170f, fx + 0.048f, 0.138f, -0.145f, darkUv);
+            }
+
+            // 4. Mainframe Console Body & Sloped Screen Housing
+            b.AddBoxUniformUv(-0.24f, 0.06f, -0.14f, 0.24f, 0.20f, 0.14f, darkUv);
+            b.AddBoxUniformUv(-0.42f, 0.18f, -0.05f, 0.42f, 0.74f, 0.24f, darkUv);
+            b.AddBoxUniformUv(-0.30f, 0.24f, 0.24f, 0.30f, 0.68f, 0.32f, steelUv); // Rear electronics bay
+            // Rear chassis ventilation louvers
+            for (int v = 0; v < 4; v++)
+            {
+                float vy = 0.34f + v * 0.08f;
+                b.AddBoxUniformUv(-0.24f, vy, 0.32f, 0.24f, vy + 0.04f, 0.335f, darkUv);
+            }
+
+            // Primary Screen Sloped Bezel Bars
             AddSlopedTerminalBezelBar(b, -0.42f, 0.42f, 0.18f, 0.24f, d0);
             AddSlopedTerminalBezelBar(b, -0.42f, 0.42f, 0.66f, 0.72f, d0);
             AddSlopedTerminalBezelBar(b, -0.42f, -0.35f, 0.24f, 0.66f, d0);
             AddSlopedTerminalBezelBar(b, 0.35f, 0.42f, 0.24f, 0.66f, d0);
 
+            // 5. Angled Dual-Display Monitor Housing (Secondary Upper Auxiliary Display)
+            // Upper monitor cowl projecting upward & tilted forward (y = 0.74 to 0.94)
+            b.AddBoxUniformUv(-0.38f, 0.74f, -0.04f, 0.38f, 0.94f, 0.20f, steelUv);
+            b.AddBoxUniformUv(-0.34f, 0.77f, -0.06f, 0.34f, 0.91f, -0.03f, darkUv); // Secondary screen face
+            // Secondary display status LED bar array (4 mini indicator lights)
+            float[] sLedX = { -0.24f, -0.14f, 0.14f, 0.24f };
+            foreach (float slx in sLedX)
+            {
+                b.AddCylinderZ(slx, 0.92f, -0.065f, -0.045f, 0.012f, 0.012f, 8, 0f, true, true, steelUv);
+            }
+            // Sunshade anti-glare visor hood over secondary display
+            b.AddBoxUniformUv(-0.39f, 0.93f, -0.10f, 0.39f, 0.955f, 0.21f, steelUv);
+
+            // 6. Magnetic Keycard Swipe Reader Slot (Right Wing, x = 0.36 to 0.44)
+            b.AddBoxUniformUv(0.36f, 0.22f, -0.22f, 0.44f, 0.52f, -0.08f, steelUv); // Reader housing
+            b.AddBoxUniformUv(0.37f, 0.24f, -0.23f, 0.43f, 0.50f, -0.21f, darkUv);  // Faceplate
+            // Precision vertical magnetic swipe slot
+            b.AddBoxUniformUv(0.395f, 0.24f, -0.25f, 0.410f, 0.50f, -0.12f, darkUv);
+            // Chamfered card entry / exit guide ramps
+            b.AddBoxUniformUv(0.385f, 0.49f, -0.24f, 0.420f, 0.51f, -0.20f, steelUv);
+            b.AddBoxUniformUv(0.385f, 0.23f, -0.24f, 0.420f, 0.25f, -0.20f, steelUv);
+            // Swipe Reader Dual Status LED (Green/Red indicator at top)
+            b.AddCylinderZ(0.40f, 0.53f, -0.22f, -0.20f, 0.014f, 0.014f, 8, 0f, true, true, steelUv);
+
+            // 7. Side Tool Clips & Technician Stylus / Emergency Key (Left Wing, x = -0.42 to -0.46)
+            b.AddBoxUniformUv(-0.46f, 0.30f, 0.02f, -0.42f, 0.34f, 0.12f, steelUv); // Lower clamp bracket
+            b.AddBoxUniformUv(-0.46f, 0.46f, 0.02f, -0.42f, 0.50f, 0.12f, steelUv); // Upper clamp bracket
+            // Spring clip retention jaws
+            b.AddCylinderZ(-0.44f, 0.32f, 0.03f, 0.11f, 0.018f, 0.018f, 8, 0f, true, true, steelUv);
+            b.AddCylinderZ(-0.44f, 0.48f, 0.03f, 0.11f, 0.018f, 0.018f, 8, 0f, true, true, steelUv);
+            // Heavy Diagnostic Probe Tool / Stylus docked in clips
+            b.AddCylinderY(-0.44f, 0.07f, 0.25f, 0.55f, 0.012f, 0.012f, 10, 0f, true, true, steelUv);
+            b.AddCylinderY(-0.44f, 0.07f, 0.53f, 0.56f, 0.018f, 0.018f, 8, 0f, true, true, darkUv); // Handle grip
+
+            // ──────────────────────────────────────────
+            // Object 2: Terminal Screen (Primary Display Quad for Video Overlay)
+            // ──────────────────────────────────────────
             b.BeginObject("TerminalScreen");
             const float sx = 0.35f, sy0 = 0.24f, sy1 = 0.66f, szBack = -0.02f;
             float sz0 = TerminalFrontZ(sy0) + 0.012f;
@@ -1098,15 +1642,97 @@ namespace Sector7.EditorTools
 
         private static void BuildEmergencyHatch(string path)
         {
-            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Emergency Maintenance Hatch");
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Heavy Armored Emergency Maintenance Hatch");
             b.BeginObject("EmergencyHatch");
-            b.AddCylinderZ(0f, 0f, -0.05f, 0.05f, 0.65f, 0.65f, 8, Mathf.PI / 8f);
-            b.AddCylinderZ(0f, 0f, -0.075f, 0.075f, 0.47f, 0.45f, 8, Mathf.PI / 8f);
-            b.AddBox(-0.44f, -0.045f, -0.085f, 0.44f, 0.045f, 0.085f);
-            b.AddBox(-0.045f, -0.44f, -0.085f, 0.045f, 0.44f, 0.085f);
-            b.AddCylinderZ(0f, 0f, -0.10f, 0.10f, 0.14f, 0.14f, 12);
-            b.AddBox(-0.64f, 0.15f, -0.06f, -0.55f, 0.35f, 0.06f);
-            b.AddBox(-0.64f, -0.35f, -0.06f, -0.55f, -0.15f, 0.06f);
+            Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+
+            // 1. Heavy Octagonal Bulkhead Frame & Outer Rim
+            b.AddCylinderZ(0f, 0f, -0.06f, 0.06f, 0.66f, 0.66f, 8, Mathf.PI / 8f, true, true, steelUv);
+            // Inset Armored Hatch Face Plate
+            b.AddCylinderZ(0f, 0f, -0.075f, 0.075f, 0.52f, 0.50f, 8, Mathf.PI / 8f, true, true, hazardUv);
+            // 8 Perimeter Seal Retention Hex Bolts
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (i * 0.25f + 0.125f) * Mathf.PI;
+                float bx = Mathf.Cos(a) * 0.59f;
+                float by = Mathf.Sin(a) * 0.59f;
+                b.AddCylinderZ(bx, by, 0.060f, 0.082f, 0.020f, 0.020f, 6, 0f, true, true, steelUv);
+            }
+
+            // 2. Central Rotary Linkage Hub & Actuator Mechanism
+            b.AddCylinderZ(0f, 0f, 0.06f, 0.11f, 0.17f, 0.17f, 12, 0f, true, true, steelUv); // Linkage hub plate
+            b.AddCylinderZ(0f, 0f, 0.11f, 0.135f, 0.09f, 0.09f, 6, 0f, true, true, darkUv);   // Center lock nut
+            b.AddCylinderZ(0f, 0f, 0.135f, 0.145f, 0.035f, 0.035f, 8, 0f, true, true, steelUv); // Pivot cap
+
+            // 3. Heavy Locking Dog Latch Bars (4 Radial Hardened Steel Wedges)
+            // Latch 1: Right (+X, opposite hinge) - main bulkhead engagement dog
+            b.AddBoxUniformUv(0.12f, -0.038f, 0.07f, 0.68f, 0.038f, 0.105f, steelUv);
+            // Chamfered locking wedge tip extending into jamb
+            b.AddBoxUniformUv(0.68f, -0.032f, 0.072f, 0.74f, 0.032f, 0.102f, darkUv);
+            // Latch 2: Left (-X, linkage drive arm)
+            b.AddBoxUniformUv(-0.52f, -0.038f, 0.07f, -0.12f, 0.038f, 0.105f, steelUv);
+            // Latch 3: Top (+Y, vertical ceiling dog)
+            b.AddBoxUniformUv(-0.038f, 0.12f, 0.07f, 0.038f, 0.68f, 0.105f, steelUv);
+            b.AddBoxUniformUv(-0.032f, 0.68f, 0.072f, 0.032f, 0.74f, 0.102f, darkUv);
+            // Latch 4: Bottom (-Y, vertical floor dog)
+            b.AddBoxUniformUv(-0.038f, -0.68f, 0.07f, 0.038f, -0.12f, 0.105f, steelUv);
+            b.AddBoxUniformUv(-0.032f, -0.74f, 0.072f, 0.032f, -0.68f, 0.102f, darkUv);
+
+            // 4 Heavy Guide Brackets / Keeper Sleeves holding latch bars near rim
+            b.AddBoxUniformUv(0.44f, -0.065f, 0.065f, 0.56f, 0.065f, 0.12f, steelUv);
+            b.AddBoxUniformUv(-0.50f, -0.065f, 0.065f, -0.38f, 0.065f, 0.12f, steelUv);
+            b.AddBoxUniformUv(-0.065f, 0.44f, 0.065f, 0.065f, 0.56f, 0.12f, steelUv);
+            b.AddBoxUniformUv(-0.065f, -0.56f, 0.065f, 0.065f, -0.44f, 0.12f, steelUv);
+            // Hex cap mounting bolts on guide brackets
+            float[] guideBoltOff = { -0.048f, 0.048f };
+            foreach (float gbo in guideBoltOff)
+            {
+                b.AddCylinderZ(0.50f, gbo, 0.12f, 0.132f, 0.012f, 0.012f, 6, 0f, true, true, steelUv);
+                b.AddCylinderZ(-0.44f, gbo, 0.12f, 0.132f, 0.012f, 0.012f, 6, 0f, true, true, steelUv);
+                b.AddCylinderZ(gbo, 0.50f, 0.12f, 0.132f, 0.012f, 0.012f, 6, 0f, true, true, steelUv);
+                b.AddCylinderZ(gbo, -0.50f, 0.12f, 0.132f, 0.012f, 0.012f, 6, 0f, true, true, steelUv);
+            }
+
+            // 4. Reinforced Dual-Clevis Hinge Brackets (Left Edge, x = -0.68 to -0.52m)
+            float[] hingeY = { 0.26f, -0.26f };
+            foreach (float hy in hingeY)
+            {
+                // Hatch-side heavy hinge knuckle
+                b.AddBoxUniformUv(-0.64f, hy - 0.06f, -0.06f, -0.52f, hy + 0.06f, 0.06f, steelUv);
+                // Fixed bulkhead jamb hinge mounting blocks (top & bottom clevis lugs)
+                b.AddBoxUniformUv(-0.68f, hy + 0.06f, -0.07f, -0.56f, hy + 0.13f, 0.07f, darkUv);
+                b.AddBoxUniformUv(-0.68f, hy - 0.13f, -0.07f, -0.56f, hy - 0.06f, 0.07f, darkUv);
+                // Hardened vertical hinge pivot pin
+                b.AddCylinderY(-0.60f, 0f, hy - 0.15f, hy + 0.15f, 0.024f, 0.024f, 10, 0f, true, true, steelUv);
+                b.AddCylinderY(-0.60f, 0f, hy + 0.15f, hy + 0.17f, 0.032f, 0.032f, 6, 0f, true, true, steelUv); // Top pin cap
+                b.AddCylinderY(-0.60f, 0f, hy - 0.17f, hy - 0.15f, 0.032f, 0.032f, 6, 0f, true, true, steelUv); // Bottom pin cap
+                // Grease zerk lubrication fitting nipple
+                b.AddCylinderX(hy, 0f, -0.70f, -0.68f, 0.008f, 0.008f, 6, 0f, true, true, steelUv);
+            }
+
+            // 5. Heavy Industrial Grab Handle (Front Face, x = 0.24m)
+            const float handleX = 0.24f;
+            // Upper and Lower Mounting Standoff Bosses
+            b.AddCylinderZ(handleX, 0.18f, 0.075f, 0.175f, 0.024f, 0.024f, 10, 0f, true, true, steelUv);
+            b.AddCylinderZ(handleX, -0.18f, 0.075f, 0.175f, 0.024f, 0.024f, 10, 0f, true, true, steelUv);
+            // Hex flange plates at standoff bases
+            b.AddCylinderZ(handleX, 0.18f, 0.075f, 0.088f, 0.036f, 0.036f, 6, 0f, true, true, steelUv);
+            b.AddCylinderZ(handleX, -0.18f, 0.075f, 0.088f, 0.036f, 0.036f, 6, 0f, true, true, steelUv);
+            // Vertical tubular grab bar (z = 0.175m)
+            b.AddCylinderY(handleX, 0.175f, -0.18f, 0.18f, 0.022f, 0.022f, 12, 0f, true, true, steelUv);
+            // Knurled anti-slip center grip section
+            b.AddCylinderY(handleX, 0.175f, -0.11f, 0.11f, 0.027f, 0.027f, 12, 0f, true, true, darkUv);
+
+            // 6. Inspection Viewport & Pressure Equalization Purge Valve
+            // Reinforced Circular Inspection Viewport (upper quadrant, x = -0.18m, y = 0.28m)
+            b.AddCylinderZ(-0.18f, 0.28f, 0.07f, 0.105f, 0.10f, 0.10f, 16, 0f, true, true, steelUv);
+            b.AddCylinderZ(-0.18f, 0.28f, 0.08f, 0.110f, 0.075f, 0.075f, 16, 0f, true, true, darkUv); // Glass disk
+            // Cryogenic Pressure Equalization Purge Valve (lower quadrant, x = -0.18m, y = -0.28m)
+            b.AddCylinderZ(-0.18f, -0.28f, 0.07f, 0.11f, 0.038f, 0.038f, 6, 0f, true, true, steelUv);
+            b.AddCylinderZ(-0.18f, -0.28f, 0.11f, 0.14f, 0.022f, 0.022f, 8, 0f, true, true, darkUv); // Knurled cap
+
             b.Save(path);
         }
 
@@ -1131,31 +1757,289 @@ namespace Sector7.EditorTools
 
         private static void BuildGenerator(string path)
         {
-            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Auxiliary Emergency Generator");
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Heavy-Duty Industrial Auxiliary Generator");
             b.BeginObject("GeneratorUnit");
             Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
             Vector4 panelPz = new Vector4(0.02f, 0.02f, 0.98f, 0.98f);
-            b.AddBoxUniformUv(-0.82f, 0.00f, -0.62f, 0.82f, 0.16f, 0.62f, darkUv);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
+
+            // 1. Heavy Base Skid & Foundation Frame
+            b.AddBoxUniformUv(-0.84f, 0.00f, -0.64f, 0.84f, 0.16f, 0.64f, steelUv);
+            // I-Beam Skid Runners
+            b.AddBoxUniformUv(-0.86f, 0.00f, -0.66f, -0.74f, 0.18f, 0.66f, steelUv);
+            b.AddBoxUniformUv(0.74f, 0.00f, -0.66f, 0.86f, 0.18f, 0.66f, steelUv);
+            // 4 Corner Hoisting / Lifting Lugs
+            float[] lugX = { -0.82f, 0.82f };
+            float[] lugZ = { -0.62f, 0.62f };
+            foreach (float lx in lugX)
+            {
+                foreach (float lz in lugZ)
+                {
+                    b.AddBoxUniformUv(lx - 0.035f, 0.16f, lz - 0.035f, lx + 0.035f, 0.28f, lz + 0.035f, steelUv);
+                    b.AddCylinderY(lx, lz, 0.28f, 0.32f, 0.035f, 0.035f, 8, 0f, true, true, steelUv);
+                }
+            }
+
+            // 2. Main Reinforced Chassis & Armored Hull
             b.AddBoxUniformUv(-0.78f, 0.16f, -0.58f, 0.78f, 1.80f, 0.58f, darkUv);
-            b.AddBoxUniformUv(-0.62f, 1.80f, -0.42f, 0.62f, 1.92f, 0.42f, darkUv);
-            b.AddCylinderY(-0.35f, 0f, 1.92f, 2.02f, 0.14f, 0.14f, 12, 0f, true, true, darkUv);
-            b.AddCylinderY(0.35f, 0f, 1.92f, 2.02f, 0.14f, 0.14f, 12, 0f, true, true, darkUv);
+            // Structural corner angle girders
+            b.AddBoxUniformUv(-0.80f, 0.16f, -0.60f, -0.74f, 1.82f, -0.54f, steelUv);
+            b.AddBoxUniformUv(0.74f, 0.16f, -0.60f, 0.80f, 1.82f, -0.54f, steelUv);
+            b.AddBoxUniformUv(-0.80f, 0.16f, 0.54f, -0.74f, 1.82f, 0.60f, steelUv);
+            b.AddBoxUniformUv(0.74f, 0.16f, 0.54f, 0.80f, 1.82f, 0.60f, steelUv);
+
+            // Roof Cap & Dual Heavy Exhaust Stacks
+            b.AddBoxUniformUv(-0.64f, 1.80f, -0.44f, 0.64f, 1.94f, 0.44f, steelUv);
+            // Dual exhaust mufflers with flanged stack collars
+            float[] exX = { -0.35f, 0.35f };
+            foreach (float ex in exX)
+            {
+                b.AddCylinderY(ex, 0f, 1.94f, 1.98f, 0.18f, 0.18f, 12, 0f, true, true, steelUv); // Base flange
+                b.AddCylinderY(ex, 0f, 1.98f, 2.14f, 0.14f, 0.14f, 12, 0f, true, true, darkUv);  // Exhaust pipe
+                b.AddCylinderY(ex, 0f, 2.14f, 2.18f, 0.16f, 0.16f, 12, 0f, true, true, steelUv); // Crown lip
+                // Rain deflector cone inside stack
+                b.AddCylinderY(ex, 0f, 2.18f, 2.22f, 0.08f, 0.02f, 8, 0f, true, true, steelUv);
+            }
+
+            // 3. Right Side Main Auxiliary Electrical Box
+            b.AddBoxUniformUv(0.78f, 0.95f, -0.24f, 0.92f, 1.48f, 0.24f, steelUv);
+            b.AddBoxUniformUv(0.80f, 0.98f, -0.21f, 0.93f, 1.45f, 0.21f, darkUv);
+            // Hinges and latch for electrical box
+            b.AddCylinderZ(0.92f, 1.40f, -0.22f, -0.16f, 0.015f, 0.015f, 6);
+            b.AddCylinderZ(0.92f, 1.02f, -0.22f, -0.16f, 0.015f, 0.015f, 6);
+            b.AddBoxUniformUv(0.92f, 1.18f, 0.18f, 0.95f, 1.25f, 0.22f, steelUv);
+
+            // 4. Large Cooling Fan Shroud & Radial Blades (Left Flank, x = -0.78f)
+            const float fanY = 1.05f, fanZ = 0.0f;
+            // Fan housing bezel & recessed shroud
+            b.AddCylinderX(fanY, fanZ, -0.84f, -0.78f, 0.38f, 0.40f, 16, 0f, false, false, steelUv);
+            b.AddCylinderX(fanY, fanZ, -0.86f, -0.84f, 0.42f, 0.38f, 16, 0f, true, true, steelUv); // Outer protective lip
+            // Center fan hub spinner
+            b.AddCylinderX(fanY, fanZ, -0.85f, -0.78f, 0.10f, 0.12f, 12, 0f, true, true, darkUv);
+            b.AddCylinderX(fanY, fanZ, -0.87f, -0.85f, 0.06f, 0.10f, 12, 0f, true, true, steelUv);
+            // 6 Aerodynamic Fan Blades angled inside shroud
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = i * Mathf.PI / 3f;
+                float ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
+                float rIn = 0.11f, rOut = 0.36f;
+                Vector3 p0 = new Vector3(-0.80f, fanY + sa * rIn - ca * 0.02f, fanZ + ca * rIn + sa * 0.02f);
+                Vector3 p1 = new Vector3(-0.83f, fanY + sa * rIn + ca * 0.02f, fanZ + ca * rIn - sa * 0.02f);
+                Vector3 p2 = new Vector3(-0.83f, fanY + sa * rOut + ca * 0.03f, fanZ + ca * rOut - sa * 0.03f);
+                Vector3 p3 = new Vector3(-0.80f, fanY + sa * rOut - ca * 0.03f, fanZ + ca * rOut + sa * 0.03f);
+                b.AddQuad(p0, p1, p2, p3, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f), Vector3.left);
+                b.AddQuad(p3, p2, p1, p0, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f), new Vector2(0f, 0f), Vector3.right);
+            }
+            // Protective Wire Mesh Grill (Cross Struts + Ring)
+            b.AddBoxUniformUv(-0.865f, fanY - 0.012f, fanZ - 0.38f, -0.855f, fanY + 0.012f, fanZ + 0.38f, steelUv);
+            b.AddBoxUniformUv(-0.865f, fanY - 0.38f, fanZ - 0.012f, -0.855f, fanY + 0.38f, fanZ + 0.012f, steelUv);
+            b.AddCylinderX(fanY, fanZ, -0.862f, -0.858f, 0.25f, 0.25f, 16, 0f, false, false, steelUv);
+
+            // 5. Dual Round Pressure & Voltage Gauges (Front Upper Face)
+            float[] gaugeX = { -0.38f, -0.12f };
+            const float gaugeY = 1.56f;
+            foreach (float gx in gaugeX)
+            {
+                // Hex mount boss
+                b.AddCylinderZ(gx, gaugeY, 0.58f, 0.60f, 0.12f, 0.12f, 6, 0f, true, true, steelUv);
+                // Cylindrical gauge barrel
+                b.AddCylinderZ(gx, gaugeY, 0.60f, 0.645f, 0.105f, 0.105f, 16, 0f, false, false, steelUv);
+                // Chrome bezel rim
+                b.AddCylinderZ(gx, gaugeY, 0.645f, 0.665f, 0.115f, 0.100f, 16, 0f, true, false, steelUv);
+                // Inset dial face plate
+                b.AddCylinderZ(gx, gaugeY, 0.648f, 0.655f, 0.090f, 0.090f, 12, 0f, true, true, darkUv);
+                // 3D Dial Needle Pointer (tilted indicator hand)
+                b.AddBoxUniformUv(gx - 0.005f, gaugeY - 0.005f, 0.655f, gx + 0.055f, gaugeY + 0.055f, 0.660f, steelUv);
+                b.AddCylinderZ(gx, gaugeY, 0.655f, 0.662f, 0.015f, 0.015f, 8, 0f, true, true, steelUv);
+            }
+
+            // 6. Copper Conduit Fittings & High-Voltage Interconnect Pipe
+            // Vertical conduit running down front-left chassis
+            const float conduitX = -0.66f, conduitZ = 0.59f;
+            b.AddCylinderY(conduitX, conduitZ, 0.20f, 1.68f, 0.032f, 0.032f, 10, 0f, true, true, steelUv);
+            // Hex union fitting nuts and mounting brackets
+            float[] fitY = { 0.35f, 0.85f, 1.40f };
+            foreach (float fy in fitY)
+            {
+                b.AddCylinderY(conduitX, conduitZ, fy - 0.03f, fy + 0.03f, 0.048f, 0.048f, 6, 0f, true, true, steelUv);
+                b.AddBoxUniformUv(conduitX - 0.04f, fy - 0.02f, 0.58f, conduitX + 0.04f, fy + 0.02f, conduitZ, steelUv);
+            }
+            // Elbow fitting into top housing
+            b.AddCylinderZ(conduitX, 1.68f, 0.44f, conduitZ, 0.032f, 0.032f, 10, 0f, true, true, steelUv);
+            // Conduit bridge across top from right box to left stack
+            b.AddCylinderX(1.85f, 0.20f, 0.35f, 0.82f, 0.028f, 0.028f, 10, 0f, true, true, steelUv);
+            b.AddCylinderX(1.85f, 0.20f, 0.60f, 0.65f, 0.042f, 0.042f, 6, 0f, true, true, steelUv);
+
+            // 7. Battery Docking Slot with Pneumatic Clamp Arms (Zone B Battery Socket Area)
+            // Front Control Panel Screen Slab (matching original UV for Tex_Generator_Panel)
             b.AddBox(0.20f, 0.86f, 0.58f, 0.72f, 1.44f, 0.63f, darkUv, panelPz, darkUv, darkUv, darkUv, darkUv);
-            b.AddBoxUniformUv(0.78f, 0.95f, -0.22f, 0.90f, 1.45f, 0.22f, darkUv);
+            // Bevelled armored bezel frame around panel
+            b.AddBoxUniformUv(0.18f, 0.84f, 0.58f, 0.20f, 1.46f, 0.64f, steelUv);
+            b.AddBoxUniformUv(0.72f, 0.84f, 0.58f, 0.74f, 1.46f, 0.64f, steelUv);
+            b.AddBoxUniformUv(0.20f, 1.44f, 0.58f, 0.72f, 1.46f, 0.64f, steelUv);
+            b.AddBoxUniformUv(0.20f, 0.84f, 0.58f, 0.72f, 0.86f, 0.64f, steelUv);
+
+            // Heavy Battery Docking Cradle Tray
+            b.AddBoxUniformUv(0.30f, 0.74f, 0.58f, 0.62f, 0.84f, 0.82f, steelUv);
+            b.AddBoxUniformUv(0.28f, 0.84f, 0.80f, 0.64f, 0.88f, 0.84f, hazardUv); // Front lip
+            // Dual Pneumatic Clamp Arms (Left & Right of Dock)
+            float[] clampX = { 0.26f, 0.66f };
+            foreach (float cx in clampX)
+            {
+                float dir = (cx < 0.46f) ? 1f : -1f;
+                // Pneumatic cylinder body
+                b.AddCylinderY(cx, 0.72f, 0.88f, 1.28f, 0.032f, 0.032f, 8, 0f, true, true, steelUv);
+                b.AddCylinderY(cx, 0.72f, 1.28f, 1.34f, 0.040f, 0.040f, 8, 0f, true, true, darkUv); // Collar
+                // Pneumatic chrome piston rod
+                b.AddCylinderY(cx, 0.72f, 1.34f, 1.44f, 0.020f, 0.020f, 8, 0f, true, true, steelUv);
+                // Gripper clamp head bracket
+                b.AddBoxUniformUv(cx - 0.03f, 1.42f, 0.66f, cx + 0.03f, 1.48f, 0.78f, steelUv);
+                // Rubberized clamp jaw gripping toward dock center
+                b.AddBoxUniformUv(cx, 1.40f, 0.68f, cx + dir * 0.07f, 1.46f, 0.76f, darkUv);
+            }
+
+            // 8. Industrial High-Voltage Breaker Switch Disconnect Box & Handle
+            const float swX0 = -0.68f, swX1 = -0.44f;
+            const float swY0 = 0.90f, swY1 = 1.32f;
+            b.AddBoxUniformUv(swX0, swY0, 0.58f, swX1, swY1, 0.67f, steelUv); // Breaker casing
+            b.AddBoxUniformUv(swX0 + 0.03f, swY0 + 0.03f, 0.67f, swX1 - 0.03f, swY1 - 0.03f, 0.685f, darkUv); // Inset plate
+            // Vertical switch guide slot
+            b.AddBoxUniformUv(-0.58f, 0.96f, 0.685f, -0.54f, 1.26f, 0.690f, steelUv);
+            // Pivot fulcrum bracket block
+            b.AddBoxUniformUv(-0.59f, 1.07f, 0.68f, -0.53f, 1.15f, 0.73f, steelUv);
+            b.AddCylinderX(1.11f, 0.71f, -0.61f, -0.51f, 0.015f, 0.015f, 8, 0f, true, true, steelUv);
+            // Heavy angled breaker throw arm (tilted forward & up)
+            Vector2 pArmA = new Vector2(1.09f, 0.70f);
+            Vector2 pArmB = new Vector2(1.13f, 0.72f);
+            Vector2 pArmC = new Vector2(1.30f, 0.79f);
+            b.AddExtrudedTriangleX(pArmA, pArmB, pArmC, -0.58f, -0.54f);
+            // Insulated red cylindrical T-grip handle
+            b.AddCylinderX(1.30f, 0.79f, -0.65f, -0.47f, 0.024f, 0.024f, 12, 0f, true, true, darkUv);
+            b.AddCylinderX(1.30f, 0.79f, -0.66f, -0.64f, 0.030f, 0.030f, 8, 0f, true, true, steelUv); // Left collar
+            b.AddCylinderX(1.30f, 0.79f, -0.48f, -0.46f, 0.030f, 0.030f, 8, 0f, true, true, steelUv); // Right collar
+
+            // 9. Cable Connector Sockets & Industrial Junction Terminal (Lower Front)
+            b.AddBoxUniformUv(-0.36f, 0.24f, 0.58f, 0.16f, 0.50f, 0.65f, steelUv);
+            b.AddBoxUniformUv(-0.34f, 0.26f, 0.65f, 0.14f, 0.48f, 0.66f, darkUv);
+            float[] sockX = { -0.24f, -0.10f, 0.04f };
+            foreach (float sx in sockX)
+            {
+                // Hex socket mounting flange
+                b.AddCylinderZ(sx, 0.37f, 0.65f, 0.68f, 0.052f, 0.052f, 6, 0f, true, true, steelUv);
+                // Circular connector barrel
+                b.AddCylinderZ(sx, 0.37f, 0.68f, 0.72f, 0.042f, 0.040f, 12, 0f, false, false, steelUv);
+                // Inner pin cavity
+                b.AddCylinderZ(sx, 0.37f, 0.70f, 0.72f, 0.030f, 0.026f, 8, 0f, true, true, darkUv);
+                // Protective rubber dust boot / collar
+                b.AddCylinderZ(sx, 0.37f, 0.67f, 0.70f, 0.046f, 0.046f, 8, 0f, true, true, darkUv);
+            }
+
             b.Save(path);
         }
 
         private static void BuildResearchDesk(string path)
         {
-            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Research Desk");
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Industrial Research Desk & Sub-Desk Mainframe");
             b.BeginObject("ResearchDesk");
-            b.AddBox(-1.20f, 0.88f, -0.50f, 1.20f, 1.00f, 0.50f);
-            b.AddBox(-1.12f, 0.05f, -0.44f, -0.94f, 0.88f, 0.44f);
-            b.AddBox(-1.16f, 0.00f, -0.48f, -0.90f, 0.05f, 0.48f);
-            b.AddBox(0.94f, 0.05f, -0.44f, 1.12f, 0.88f, 0.44f);
-            b.AddBox(0.90f, 0.00f, -0.48f, 1.16f, 0.05f, 0.48f);
-            b.AddBox(0.56f, 0.20f, -0.42f, 0.94f, 0.88f, 0.42f);
-            b.AddBox(-0.94f, 0.54f, 0.34f, 0.56f, 0.88f, 0.42f);
+            Vector4 darkUv = new Vector4(0.08f, 0.08f, 0.14f, 0.14f);
+            Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
+
+            // 1. Heavy Tabletop & Cable Pass-Through Grommet
+            b.AddBoxUniformUv(-1.20f, 0.88f, -0.50f, 1.20f, 1.00f, 0.50f, darkUv);
+            // Front & Side Tabletop Bullnose Edge Trim Bars
+            b.AddBoxUniformUv(-1.22f, 0.87f, -0.52f, 1.22f, 0.99f, -0.49f, steelUv);
+            b.AddBoxUniformUv(-1.22f, 0.87f, -0.50f, -1.19f, 0.99f, 0.50f, steelUv);
+            b.AddBoxUniformUv(1.19f, 0.87f, -0.50f, 1.22f, 0.99f, 0.50f, steelUv);
+            // Circular Cable Egress Desk Grommet (center rear at z = 0.35m)
+            b.AddCylinderY(0f, 0.35f, 0.998f, 1.008f, 0.055f, 0.055f, 16, 0f, true, true, steelUv);
+            b.AddCylinderY(0f, 0.35f, 1.002f, 1.009f, 0.038f, 0.038f, 12, 0f, true, true, darkUv); // Cable hole
+
+            // 2. Heavy Welded Structural Legs & Footings
+            // Left leg
+            b.AddBoxUniformUv(-1.14f, 0.05f, -0.44f, -0.96f, 0.88f, 0.44f, steelUv);
+            b.AddBoxUniformUv(-1.18f, 0.00f, -0.48f, -0.92f, 0.05f, 0.48f, steelUv); // Left foot
+            // Right leg
+            b.AddBoxUniformUv(0.96f, 0.05f, -0.44f, 1.14f, 0.88f, 0.44f, steelUv);
+            b.AddBoxUniformUv(0.92f, 0.00f, -0.48f, 1.18f, 0.05f, 0.48f, steelUv); // Right foot
+            // 4 Leveling feet hex bolts
+            float[] feetX = { -1.05f, 1.05f };
+            float[] feetZ = { -0.38f, 0.38f };
+            foreach (float fx in feetX)
+            {
+                foreach (float fz in feetZ)
+                {
+                    b.AddCylinderY(fx, fz, -0.015f, 0.01f, 0.024f, 0.024f, 6, 0f, true, true, darkUv);
+                }
+            }
+            // Rear Steel Modesty & Cable Shield Panel
+            b.AddBoxUniformUv(-0.96f, 0.54f, 0.36f, 0.56f, 0.88f, 0.42f, steelUv);
+
+            // 3. Right Pedestal 3-Drawer Unit (x = 0.56 to 0.96)
+            b.AddBoxUniformUv(0.56f, 0.16f, -0.44f, 0.96f, 0.88f, 0.44f, darkUv); // Cabinet casing
+            // 3 Drawers with Recessed Handles
+            float[] drawerY = { 0.20f, 0.42f, 0.64f };
+            foreach (float dy in drawerY)
+            {
+                // Drawer face plate
+                b.AddBoxUniformUv(0.58f, dy, -0.455f, 0.94f, dy + 0.19f, -0.44f, steelUv);
+                // Recessed horizontal pull handle
+                b.AddBoxUniformUv(0.70f, dy + 0.08f, -0.475f, 0.82f, dy + 0.11f, -0.455f, darkUv);
+                b.AddBoxUniformUv(0.72f, dy + 0.085f, -0.470f, 0.80f, dy + 0.105f, -0.450f, steelUv);
+            }
+            // Key Lock Cylinder on top drawer
+            b.AddCylinderZ(0.88f, 0.78f, -0.465f, -0.452f, 0.012f, 0.012f, 8, 0f, true, true, steelUv);
+
+            // 4. Sub-Desk Mainframe PC Chassis & Cable Egress System (Left Bay, x = -0.90 to -0.56)
+            // Suspension cradle shelf
+            b.AddBoxUniformUv(-0.92f, 0.08f, -0.40f, -0.54f, 0.13f, 0.38f, steelUv);
+            b.AddBoxUniformUv(-0.92f, 0.13f, -0.40f, -0.88f, 0.80f, 0.38f, steelUv); // Side bracket
+            // Main PC Tower Chassis
+            b.AddBoxUniformUv(-0.88f, 0.13f, -0.38f, -0.56f, 0.78f, 0.36f, darkUv);
+
+            // Front PC Bezel (z = -0.38m)
+            b.AddBoxUniformUv(-0.87f, 0.15f, -0.395f, -0.57f, 0.76f, -0.38f, steelUv);
+            // Intake cooling honeycomb ventilation mesh slots
+            for (int slot = 0; slot < 5; slot++)
+            {
+                float sy = 0.18f + slot * 0.055f;
+                b.AddBoxUniformUv(-0.84f, sy, -0.402f, -0.60f, sy + 0.035f, -0.394f, darkUv);
+            }
+            // Dual Optical / Holographic Data Cartridge Drive Trays
+            b.AddBoxUniformUv(-0.85f, 0.52f, -0.402f, -0.59f, 0.58f, -0.393f, darkUv);
+            b.AddBoxUniformUv(-0.85f, 0.60f, -0.402f, -0.59f, 0.66f, -0.393f, darkUv);
+            // Power Button, Reset Switch & Activity LEDs
+            b.AddCylinderZ(-0.63f, 0.71f, -0.405f, -0.395f, 0.015f, 0.015f, 8, 0f, true, true, steelUv); // Power
+            b.AddCylinderZ(-0.68f, 0.71f, -0.402f, -0.395f, 0.008f, 0.008f, 8, 0f, true, true, darkUv);  // Reset
+            b.AddCylinderZ(-0.73f, 0.71f, -0.402f, -0.395f, 0.006f, 0.006f, 6, 0f, true, true, steelUv); // Power LED
+            b.AddCylinderZ(-0.76f, 0.71f, -0.402f, -0.395f, 0.006f, 0.006f, 6, 0f, true, true, steelUv); // HDD LED
+
+            // Rear PC Face (z = +0.36m) & Exhaust Cooling Fan
+            b.AddCylinderZ(-0.72f, 0.55f, 0.36f, 0.38f, 0.085f, 0.085f, 16, 0f, true, true, steelUv);
+            b.AddCylinderZ(-0.72f, 0.55f, 0.37f, 0.385f, 0.075f, 0.075f, 12, 0f, true, true, darkUv); // Fan cavity
+            // Power Supply Unit (PSU) high-voltage inlet socket & rocker switch
+            b.AddBoxUniformUv(-0.84f, 0.20f, 0.36f, -0.66f, 0.32f, 0.385f, steelUv);
+            b.AddCylinderZ(-0.75f, 0.26f, 0.38f, 0.395f, 0.018f, 0.018f, 6, 0f, true, true, darkUv);
+
+            // 5. Heavy Cable Egress Harness & Wire Management Trunk
+            // Main Cable Gland exiting PC rear
+            b.AddCylinderZ(-0.72f, 0.38f, 0.36f, 0.44f, 0.045f, 0.045f, 10, 0f, true, true, steelUv);
+            // Thick Bundled Cable Harness routing upward to tabletop grommet
+            b.AddCylinderY(-0.72f, 0.44f, 0.38f, 0.88f, 0.038f, 0.038f, 10, 0f, true, true, darkUv);
+            // Curved harness segment entering underside of tabletop grommet
+            b.AddCylinderZ(-0.72f, 0.88f, 0.35f, 0.44f, 0.035f, 0.035f, 8, 0f, true, true, darkUv);
+            // Secondary Lower Cable Egress Trunk routing into floor grommet
+            b.AddCylinderY(-0.72f, 0.44f, 0.00f, 0.38f, 0.038f, 0.038f, 10, 0f, true, true, darkUv);
+            // Floor Grommet Collar
+            b.AddCylinderY(-0.72f, 0.44f, 0.00f, 0.025f, 0.065f, 0.065f, 12, 0f, true, true, steelUv);
+            // Cable Management Strain Relief Mounting Clamps along modesty panel
+            float[] clampY = { 0.60f, 0.78f };
+            foreach (float cy in clampY)
+            {
+                b.AddBoxUniformUv(-0.75f, cy, 0.42f, -0.69f, cy + 0.035f, 0.47f, steelUv);
+            }
+
             b.Save(path);
         }
 
@@ -1883,7 +2767,12 @@ namespace Sector7.EditorTools
             public void AddCylinderZ(float cx, float cy, float z0, float z1, float r0, float r1, int segments,
                                      float angleOffset = 0f, bool capZ0 = true, bool capZ1 = true)
             {
-                Vector4 uvRect = new Vector4(0f, 0f, 1f, 1f);
+                AddCylinderZ(cx, cy, z0, z1, r0, r1, segments, angleOffset, capZ0, capZ1, new Vector4(0f, 0f, 1f, 1f));
+            }
+
+            public void AddCylinderZ(float cx, float cy, float z0, float z1, float r0, float r1, int segments,
+                                     float angleOffset, bool capZ0, bool capZ1, Vector4 uvRect)
+            {
                 float dz = z1 - z0;
                 float dr = r0 - r1;
                 int[] v0 = new int[segments + 1], v1 = new int[segments + 1];
@@ -1931,6 +2820,209 @@ namespace Sector7.EditorTools
                     if (frontPz) AddTri(vc, cv[i], cv[i + 1], tc, ct[i], ct[i + 1], n, n, n);
                     else AddTri(vc, cv[i + 1], cv[i], tc, ct[i + 1], ct[i], n, n, n);
                 }
+            }
+
+            public void AddCylinderX(float cy, float cz, float x0, float x1, float r0, float r1, int segments,
+                                     float angleOffset = 0f, bool capX0 = true, bool capX1 = true)
+            {
+                AddCylinderX(cy, cz, x0, x1, r0, r1, segments, angleOffset, capX0, capX1, new Vector4(0f, 0f, 1f, 1f));
+            }
+
+            public void AddCylinderX(float cy, float cz, float x0, float x1, float r0, float r1, int segments,
+                                     float angleOffset, bool capX0, bool capX1, Vector4 uvRect)
+            {
+                float dx = x1 - x0;
+                float dr = r0 - r1;
+                int[] v0 = new int[segments + 1], v1 = new int[segments + 1];
+                int[] t0 = new int[segments + 1], t1 = new int[segments + 1];
+                int[] nS = new int[segments + 1];
+
+                for (int i = 0; i <= segments; i++)
+                {
+                    float a = angleOffset + i * 2f * Mathf.PI / segments;
+                    float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                    v0[i] = AddV(new Vector3(x0, cy + ca * r0, cz + sa * r0));
+                    v1[i] = AddV(new Vector3(x1, cy + ca * r1, cz + sa * r1));
+                    float u = Mathf.Lerp(uvRect.x, uvRect.z, (float)i / segments);
+                    t0[i] = AddVt(new Vector2(u, uvRect.y));
+                    t1[i] = AddVt(new Vector2(u, uvRect.w));
+                    nS[i] = AddVn(new Vector3(dr, ca * dx, sa * dx));
+                }
+
+                for (int i = 0; i < segments; i++)
+                {
+                    AddTri(v0[i], v0[i + 1], v1[i + 1], t0[i], t0[i + 1], t1[i + 1], nS[i], nS[i + 1], nS[i + 1]);
+                    AddTri(v0[i], v1[i + 1], v1[i], t0[i], t1[i + 1], t1[i], nS[i], nS[i + 1], nS[i]);
+                }
+
+                if (capX0 && r0 > 1e-5f) AddCylinderCapX(cy, cz, x0, r0, segments, angleOffset, false, uvRect);
+                if (capX1 && r1 > 1e-5f) AddCylinderCapX(cy, cz, x1, r1, segments, angleOffset, true, uvRect);
+            }
+
+            private void AddCylinderCapX(float cy, float cz, float x, float r, int segments, float angleOffset, bool rightPx, Vector4 uvRect)
+            {
+                int n = AddVn(rightPx ? Vector3.right : Vector3.left);
+                int vc = AddV(new Vector3(x, cy, cz));
+                float uc = (uvRect.x + uvRect.z) * 0.5f, vcUv = (uvRect.y + uvRect.w) * 0.5f;
+                int tc = AddVt(new Vector2(uc, vcUv));
+                int[] cv = new int[segments + 1], ct = new int[segments + 1];
+                for (int i = 0; i <= segments; i++)
+                {
+                    float a = angleOffset + i * 2f * Mathf.PI / segments;
+                    float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                    cv[i] = AddV(new Vector3(x, cy + ca * r, cz + sa * r));
+                    ct[i] = AddVt(new Vector2(uc + 0.45f * (uvRect.z - uvRect.x) * ca, vcUv + 0.45f * (uvRect.w - uvRect.y) * sa));
+                }
+                for (int i = 0; i < segments; i++)
+                {
+                    if (rightPx) AddTri(vc, cv[i], cv[i + 1], tc, ct[i], ct[i + 1], n, n, n);
+                    else AddTri(vc, cv[i + 1], cv[i], tc, ct[i + 1], ct[i], n, n, n);
+                }
+            }
+
+            public void AddTorusZ(float cx, float cy, float cz, float rMajor, float rMinor, int majorSegments = 16, int minorSegments = 8)
+            {
+                int[,] v = new int[majorSegments + 1, minorSegments + 1];
+                int[,] t = new int[majorSegments + 1, minorSegments + 1];
+                int[,] n = new int[majorSegments + 1, minorSegments + 1];
+
+                for (int i = 0; i <= majorSegments; i++)
+                {
+                    float a = i * 2f * Mathf.PI / majorSegments;
+                    float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                    float u = (float)i / majorSegments;
+
+                    for (int j = 0; j <= minorSegments; j++)
+                    {
+                        float b = j * 2f * Mathf.PI / minorSegments;
+                        float cb = Mathf.Cos(b), sb = Mathf.Sin(b);
+                        float vCoord = (float)j / minorSegments;
+
+                        float r = rMajor + rMinor * cb;
+                        Vector3 pos = new Vector3(cx + ca * r, cy + sa * r, cz + rMinor * sb);
+                        Vector3 norm = new Vector3(ca * cb, sa * cb, sb);
+
+                        v[i, j] = AddV(pos);
+                        t[i, j] = AddVt(new Vector2(u, vCoord));
+                        n[i, j] = AddVn(norm);
+                    }
+                }
+
+                for (int i = 0; i < majorSegments; i++)
+                {
+                    for (int j = 0; j < minorSegments; j++)
+                    {
+                        AddTri(v[i, j], v[i, j + 1], v[i + 1, j + 1], t[i, j], t[i, j + 1], t[i + 1, j + 1], n[i, j], n[i, j + 1], n[i + 1, j + 1]);
+                        AddTri(v[i, j], v[i + 1, j + 1], v[i + 1, j], t[i, j], t[i + 1, j + 1], t[i + 1, j], n[i, j], n[i + 1, j + 1], n[i + 1, j]);
+                    }
+                }
+            }
+
+            public void AddTorusY(float cx, float cy, float cz, float rMajor, float rMinor, int majorSegments = 16, int minorSegments = 8)
+            {
+                int[,] v = new int[majorSegments + 1, minorSegments + 1];
+                int[,] t = new int[majorSegments + 1, minorSegments + 1];
+                int[,] n = new int[majorSegments + 1, minorSegments + 1];
+
+                for (int i = 0; i <= majorSegments; i++)
+                {
+                    float a = i * 2f * Mathf.PI / majorSegments;
+                    float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                    float u = (float)i / majorSegments;
+
+                    for (int j = 0; j <= minorSegments; j++)
+                    {
+                        float b = j * 2f * Mathf.PI / minorSegments;
+                        float cb = Mathf.Cos(b), sb = Mathf.Sin(b);
+                        float vCoord = (float)j / minorSegments;
+
+                        float r = rMajor + rMinor * cb;
+                        Vector3 pos = new Vector3(cx + ca * r, cy + rMinor * sb, cz + sa * r);
+                        Vector3 norm = new Vector3(ca * cb, sb, sa * cb);
+
+                        v[i, j] = AddV(pos);
+                        t[i, j] = AddVt(new Vector2(u, vCoord));
+                        n[i, j] = AddVn(norm);
+                    }
+                }
+
+                for (int i = 0; i < majorSegments; i++)
+                {
+                    for (int j = 0; j < minorSegments; j++)
+                    {
+                        AddTri(v[i, j], v[i, j + 1], v[i + 1, j + 1], t[i, j], t[i, j + 1], t[i + 1, j + 1], n[i, j], n[i, j + 1], n[i + 1, j + 1]);
+                        AddTri(v[i, j], v[i + 1, j + 1], v[i + 1, j], t[i, j], t[i + 1, j + 1], t[i + 1, j], n[i, j], n[i + 1, j + 1], n[i + 1, j]);
+                    }
+                }
+            }
+
+            public void AddExtrudedTriangleZ(Vector2 a, Vector2 b, Vector2 c, float z0, float z1)
+            {
+                Vector2 uv0 = new Vector2(0f, 0f), uv1 = new Vector2(1f, 0f), uv2 = new Vector2(1f, 1f), uv3 = new Vector2(0f, 1f);
+
+                int nBack = AddVn(Vector3.back);
+                int nFwd = AddVn(Vector3.forward);
+                int va0 = AddV(new Vector3(a.x, a.y, z0)), vb0 = AddV(new Vector3(b.x, b.y, z0)), vc0 = AddV(new Vector3(c.x, c.y, z0));
+                int va1 = AddV(new Vector3(a.x, a.y, z1)), vb1 = AddV(new Vector3(b.x, b.y, z1)), vc1 = AddV(new Vector3(c.x, c.y, z1));
+                int t0 = AddVt(uv0), t1 = AddVt(uv1), t2 = AddVt(uv2);
+
+                AddTri(va0, vc0, vb0, t0, t2, t1, nBack, nBack, nBack);
+                AddTri(va1, vb1, vc1, t0, t1, t2, nFwd, nFwd, nFwd);
+
+                Vector3 nSideAB = Vector3.Cross(new Vector3(b.x - a.x, b.y - a.y, 0f), Vector3.forward).normalized;
+                AddQuad(new Vector3(a.x, a.y, z0), new Vector3(b.x, b.y, z0), new Vector3(b.x, b.y, z1), new Vector3(a.x, a.y, z1), uv0, uv1, uv2, uv3, nSideAB);
+
+                Vector3 nSideBC = Vector3.Cross(new Vector3(c.x - b.x, c.y - b.y, 0f), Vector3.forward).normalized;
+                AddQuad(new Vector3(b.x, b.y, z0), new Vector3(c.x, c.y, z0), new Vector3(c.x, c.y, z1), new Vector3(b.x, b.y, z1), uv0, uv1, uv2, uv3, nSideBC);
+
+                Vector3 nSideCA = Vector3.Cross(new Vector3(a.x - c.x, a.y - c.y, 0f), Vector3.forward).normalized;
+                AddQuad(new Vector3(c.x, c.y, z0), new Vector3(a.x, a.y, z0), new Vector3(a.x, a.y, z1), new Vector3(c.x, c.y, z1), uv0, uv1, uv2, uv3, nSideCA);
+            }
+
+            public void AddExtrudedTriangleY(Vector2 a, Vector2 b, Vector2 c, float y0, float y1)
+            {
+                Vector2 uv0 = new Vector2(0f, 0f), uv1 = new Vector2(1f, 0f), uv2 = new Vector2(1f, 1f), uv3 = new Vector2(0f, 1f);
+
+                int nDown = AddVn(Vector3.down);
+                int nUp = AddVn(Vector3.up);
+                int va0 = AddV(new Vector3(a.x, y0, a.y)), vb0 = AddV(new Vector3(b.x, y0, b.y)), vc0 = AddV(new Vector3(c.x, y0, c.y));
+                int va1 = AddV(new Vector3(a.x, y1, a.y)), vb1 = AddV(new Vector3(b.x, y1, b.y)), vc1 = AddV(new Vector3(c.x, y1, c.y));
+                int t0 = AddVt(uv0), t1 = AddVt(uv1), t2 = AddVt(uv2);
+
+                AddTri(va0, vc0, vb0, t0, t2, t1, nDown, nDown, nDown);
+                AddTri(va1, vb1, vc1, t0, t1, t2, nUp, nUp, nUp);
+
+                Vector3 nSideAB = Vector3.Cross(new Vector3(b.x - a.x, 0f, b.y - a.y), Vector3.up).normalized;
+                AddQuad(new Vector3(a.x, y0, a.y), new Vector3(b.x, y0, b.y), new Vector3(b.x, y1, b.y), new Vector3(a.x, y1, a.y), uv0, uv1, uv2, uv3, nSideAB);
+
+                Vector3 nSideBC = Vector3.Cross(new Vector3(c.x - b.x, 0f, c.y - b.y), Vector3.up).normalized;
+                AddQuad(new Vector3(b.x, y0, b.y), new Vector3(c.x, y0, c.y), new Vector3(c.x, y1, c.y), new Vector3(b.x, y1, b.y), uv0, uv1, uv2, uv3, nSideBC);
+
+                Vector3 nSideCA = Vector3.Cross(new Vector3(a.x - c.x, 0f, a.y - c.y), Vector3.up).normalized;
+                AddQuad(new Vector3(c.x, y0, c.y), new Vector3(a.x, y0, a.y), new Vector3(a.x, y1, a.y), new Vector3(c.x, y1, c.y), uv0, uv1, uv2, uv3, nSideCA);
+            }
+
+            public void AddExtrudedTriangleX(Vector2 a, Vector2 b, Vector2 c, float x0, float x1)
+            {
+                Vector2 uv0 = new Vector2(0f, 0f), uv1 = new Vector2(1f, 0f), uv2 = new Vector2(1f, 1f), uv3 = new Vector2(0f, 1f);
+
+                int nLeft = AddVn(Vector3.left);
+                int nRight = AddVn(Vector3.right);
+                int va0 = AddV(new Vector3(x0, a.x, a.y)), vb0 = AddV(new Vector3(x0, b.x, b.y)), vc0 = AddV(new Vector3(x0, c.x, c.y));
+                int va1 = AddV(new Vector3(x1, a.x, a.y)), vb1 = AddV(new Vector3(x1, b.x, b.y)), vc1 = AddV(new Vector3(x1, c.x, c.y));
+                int t0 = AddVt(uv0), t1 = AddVt(uv1), t2 = AddVt(uv2);
+
+                AddTri(va0, vc0, vb0, t0, t2, t1, nLeft, nLeft, nLeft);
+                AddTri(va1, vb1, vc1, t0, t1, t2, nRight, nRight, nRight);
+
+                Vector3 nSideAB = Vector3.Cross(new Vector3(0f, b.x - a.x, b.y - a.y), Vector3.right).normalized;
+                AddQuad(new Vector3(x0, a.x, a.y), new Vector3(x0, b.x, b.y), new Vector3(x1, b.x, b.y), new Vector3(x1, a.x, a.y), uv0, uv1, uv2, uv3, nSideAB);
+
+                Vector3 nSideBC = Vector3.Cross(new Vector3(0f, c.x - b.x, c.y - b.y), Vector3.right).normalized;
+                AddQuad(new Vector3(x0, b.x, b.y), new Vector3(x0, c.x, c.y), new Vector3(x1, c.x, c.y), new Vector3(x1, b.x, b.y), uv0, uv1, uv2, uv3, nSideBC);
+
+                Vector3 nSideCA = Vector3.Cross(new Vector3(0f, a.x - c.x, a.y - c.y), Vector3.right).normalized;
+                AddQuad(new Vector3(x0, c.x, c.y), new Vector3(x0, a.x, a.y), new Vector3(x1, a.x, a.y), new Vector3(x1, c.x, c.y), uv0, uv1, uv2, uv3, nSideCA);
             }
 
             public void Save(string path)

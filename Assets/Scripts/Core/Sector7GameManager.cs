@@ -36,6 +36,14 @@ namespace Sector7.Core
         [SerializeField] private DecompressionChamber decompressionChamber;
         [SerializeField] private FirstPersonController playerController;
 
+        [Header("Cửa liên phòng (Inter-Room Bulkhead Doors)")]
+        [Tooltip("Cửa thông giữa Phòng An ninh và Trạm Điện")]
+        [SerializeField] private BulkheadDoor doorSecurityToPower;
+        [Tooltip("Cửa thông giữa Trạm Điện và Phòng Làm Mát")]
+        [SerializeField] private BulkheadDoor doorPowerToCooling;
+        [Tooltip("Cửa thông giữa Phòng Làm Mát và Sảnh Lò Phản Ứng")]
+        [SerializeField] private BulkheadDoor doorCoolingToReactor;
+
         [Header("Trạng thái tiến trình")]
         [SerializeField] private bool isPowerRestored = false;
         [SerializeField] private bool isCoreCooled = false;
@@ -48,6 +56,10 @@ namespace Sector7.Core
         public bool IsCoreCooled => isCoreCooled;
         public bool IsPersonnelAuthenticated => isPersonnelAuthenticated;
         public GamePhase CurrentPhase => currentPhase;
+
+        public BulkheadDoor DoorSecurityToPower => doorSecurityToPower;
+        public BulkheadDoor DoorPowerToCooling => doorPowerToCooling;
+        public BulkheadDoor DoorCoolingToReactor => doorCoolingToReactor;
 
         private void Awake()
         {
@@ -63,6 +75,8 @@ namespace Sector7.Core
             if (aiAssistant == null) aiAssistant = FindAnyObjectByType<AIAssistant>();
             if (decompressionChamber == null) decompressionChamber = FindAnyObjectByType<DecompressionChamber>();
             if (playerController == null) playerController = FindAnyObjectByType<FirstPersonController>();
+
+            AutoDetectDoorsIfEmpty();
         }
 
         public void SetupReferences(
@@ -70,13 +84,93 @@ namespace Sector7.Core
             TensionSystem tensionSystem,
             AIAssistant aiAssistant,
             DecompressionChamber decompressionChamber,
-            FirstPersonController playerController = null)
+            FirstPersonController playerController = null,
+            BulkheadDoor doorSecurityToPower = null,
+            BulkheadDoor doorPowerToCooling = null,
+            BulkheadDoor doorCoolingToReactor = null)
         {
             if (blastDoor != null) this.blastDoor = blastDoor;
             if (tensionSystem != null) this.tensionSystem = tensionSystem;
             if (aiAssistant != null) this.aiAssistant = aiAssistant;
             if (decompressionChamber != null) this.decompressionChamber = decompressionChamber;
             if (playerController != null) this.playerController = playerController;
+            if (doorSecurityToPower != null) this.doorSecurityToPower = doorSecurityToPower;
+            if (doorPowerToCooling != null) this.doorPowerToCooling = doorPowerToCooling;
+            if (doorCoolingToReactor != null) this.doorCoolingToReactor = doorCoolingToReactor;
+        }
+
+        public void SetupInterRoomDoors(
+            BulkheadDoor securityToPower,
+            BulkheadDoor powerToCooling,
+            BulkheadDoor coolingToReactor)
+        {
+            if (securityToPower != null) doorSecurityToPower = securityToPower;
+            if (powerToCooling != null) doorPowerToCooling = powerToCooling;
+            if (coolingToReactor != null) doorCoolingToReactor = coolingToReactor;
+        }
+
+        public void SetupInterRoomDoors(
+            GameObject securityToPowerGo,
+            GameObject powerToCoolingGo,
+            GameObject coolingToReactorGo)
+        {
+            if (securityToPowerGo != null)
+                doorSecurityToPower = securityToPowerGo.GetComponent<BulkheadDoor>() ?? securityToPowerGo.AddComponent<BulkheadDoor>();
+            if (powerToCoolingGo != null)
+                doorPowerToCooling = powerToCoolingGo.GetComponent<BulkheadDoor>() ?? powerToCoolingGo.AddComponent<BulkheadDoor>();
+            if (coolingToReactorGo != null)
+                doorCoolingToReactor = coolingToReactorGo.GetComponent<BulkheadDoor>() ?? coolingToReactorGo.AddComponent<BulkheadDoor>();
+        }
+
+        private void AutoDetectDoorsIfEmpty()
+        {
+            if (doorSecurityToPower == null)
+            {
+                var go = GameObject.Find("Door_Security_Power") 
+                      ?? GameObject.Find("Door_SecurityToPower")
+                      ?? GameObject.Find("Door_01_Security_Power")
+                      ?? GameObject.Find("BulkheadDoor_Security_Power")
+                      ?? GameObject.Find("Door_01")
+                      ?? GameObject.Find("Door1");
+                if (go != null) doorSecurityToPower = go.GetComponent<BulkheadDoor>();
+            }
+
+            if (doorPowerToCooling == null)
+            {
+                var go = GameObject.Find("Door_Power_Cooling") 
+                      ?? GameObject.Find("Door_PowerToCooling")
+                      ?? GameObject.Find("Door_02_Power_Cooling")
+                      ?? GameObject.Find("BulkheadDoor_Power_Cooling")
+                      ?? GameObject.Find("Door_02")
+                      ?? GameObject.Find("Door2");
+                if (go != null) doorPowerToCooling = go.GetComponent<BulkheadDoor>();
+            }
+
+            if (doorCoolingToReactor == null)
+            {
+                var go = GameObject.Find("Door_Cooling_Reactor") 
+                      ?? GameObject.Find("Door_CoolingToReactor")
+                      ?? GameObject.Find("Door_03_Cooling_Reactor")
+                      ?? GameObject.Find("BulkheadDoor_Cooling_Reactor")
+                      ?? GameObject.Find("Door_03")
+                      ?? GameObject.Find("Door3");
+                if (go != null) doorCoolingToReactor = go.GetComponent<BulkheadDoor>();
+            }
+
+            if (doorSecurityToPower == null || doorPowerToCooling == null || doorCoolingToReactor == null)
+            {
+                var allDoors = FindObjectsByType<BulkheadDoor>(FindObjectsInactive.Include);
+                foreach (var d in allDoors)
+                {
+                    string n = d.name.ToLower();
+                    if (doorSecurityToPower == null && (n.Contains("security") || (n.Contains("power") && !n.Contains("cooling")) || n.Contains("door_01") || n.EndsWith("door1")))
+                        doorSecurityToPower = d;
+                    else if (doorPowerToCooling == null && (n.Contains("cooling") && n.Contains("power") || n.Contains("door_02") || n.EndsWith("door2")))
+                        doorPowerToCooling = d;
+                    else if (doorCoolingToReactor == null && (n.Contains("reactor") || (n.Contains("cooling") && n.Contains("hub")) || n.Contains("door_03") || n.EndsWith("door3")))
+                        doorCoolingToReactor = d;
+                }
+            }
         }
 
         private IEnumerator Start()
@@ -85,13 +179,20 @@ namespace Sector7.Core
 
             currentPhase = GamePhase.Phase1_RestorePower;
 
+            // Cửa 1 (Security Hub -> Power Substation) bắt đầu ở trạng thái mở và không khóa
+            if (doorSecurityToPower != null)
+            {
+                doorSecurityToPower.Unlock();
+                doorSecurityToPower.OpenDoor();
+            }
+
             // Bắt đầu game: AI phát thông báo tình trạng cách ly khẩn cấp
             if (aiAssistant != null)
             {
                 aiAssistant.PlayWakeUp();
             }
 
-            Sector7HUD.Instance?.UpdateObjective("Khôi phục nguồn điện phụ để cấp nguồn cho hệ thống.");
+            Sector7HUD.Instance?.UpdateObjective("Rời Security Hub, di chuyển sang Power Substation để khôi phục nguồn điện.");
         }
 
         /// <summary>
@@ -105,17 +206,23 @@ namespace Sector7.Core
 
             Debug.Log("[Sector7] Giai đoạn 1 hoàn thành: Nguồn điện khẩn cấp đã hoạt động!");
 
-            // 1. Mở chốt số 1 trên cửa
+            // 1. Mở chốt số 1 trên cửa Blast Door
             blastDoor?.UnlockBolt1_Power();
 
-            // 2. Chuyển môi trường sang Giai đoạn 1
+            // 2. Mở khóa và mở cửa thông từ Power Substation sang Cryo-Cooling Lab
+            if (doorPowerToCooling != null)
+            {
+                doorPowerToCooling.UnlockAndOpen();
+            }
+
+            // 3. Chuyển môi trường sang Giai đoạn 1
             tensionSystem?.SetStage(TensionSystem.RoomStage.Stage1_AuxPowerOnline);
 
-            // 3. AI phát thông báo
+            // 4. AI phát thông báo
             aiAssistant?.PlayPowerRestored();
 
-            // 4. Cập nhật nhiệm vụ kế tiếp trên HUD
-            Sector7HUD.Instance?.UpdateObjective("Điều chỉnh thấu kính quang học để làm mát lõi năng lượng.");
+            // 5. Cập nhật nhiệm vụ kế tiếp trên HUD
+            Sector7HUD.Instance?.UpdateObjective("Tiến vào Cryo-Cooling Lab và điều chỉnh thấu kính quang học để làm mát lõi năng lượng.");
         }
 
         /// <summary>
@@ -129,17 +236,23 @@ namespace Sector7.Core
 
             Debug.Log("[Sector7] Giai đoạn 2 hoàn thành: Lõi năng lượng đã được làm mát!");
 
-            // 1. Mở chốt số 2 trên cửa
+            // 1. Mở chốt số 2 trên cửa Blast Door
             blastDoor?.UnlockBolt2_Cooling();
 
-            // 2. Chuyển môi trường sang Giai đoạn 2
+            // 2. Mở khóa và mở cửa thông từ Cryo-Cooling Lab sang Central Reactor Hub
+            if (doorCoolingToReactor != null)
+            {
+                doorCoolingToReactor.UnlockAndOpen();
+            }
+
+            // 3. Chuyển môi trường sang Giai đoạn 2
             tensionSystem?.SetStage(TensionSystem.RoomStage.Stage2_CoreStabilized);
 
-            // 3. AI thông báo quy trình tiếp theo
+            // 4. AI thông báo quy trình tiếp theo
             aiAssistant?.PlayCoreStabilized();
 
-            // 4. Cập nhật nhiệm vụ kế tiếp
-            Sector7HUD.Instance?.UpdateObjective("Tìm thẻ từ và truy cập Terminal an ninh để xác thực danh tính.");
+            // 5. Cập nhật nhiệm vụ kế tiếp trên HUD
+            Sector7HUD.Instance?.UpdateObjective("Tiến vào Central Reactor Hub, tìm thẻ từ và truy cập Terminal an ninh để xác thực danh tính.");
         }
 
         /// <summary>

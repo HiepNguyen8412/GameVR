@@ -56,33 +56,33 @@ namespace Sector7.Core
 
         private void SetupDefaultLinesIfEmpty()
         {
-            if (string.IsNullOrEmpty(wakeUpLine.subtitleText))
+            if (string.IsNullOrEmpty(wakeUpLine.subtitleText) || wakeUpLine.subtitleText.Contains("hoàn tất quy trình khẩn cấp 3 bước"))
             {
                 wakeUpLine = new DialogueEntry
                 {
                     messageId = "WAKEUP",
-                    subtitleText = "[A.R.I.A]: Cảnh báo cấp 4. Vi phạm ngăn chặn Sector 7. Lõi lượng tử quá nhiệt. Quy trình cách ly khẩn cấp đã kích hoạt. Nhân viên vui lòng hoàn tất quy trình khẩn cấp 3 bước trước khi mở cửa sơ tán.",
-                    displayDuration = 8.0f
+                    subtitleText = "[A.R.I.A]: Cảnh báo cấp 4. Vi phạm ngăn chặn Sector 7. Lõi lượng tử quá nhiệt. Quy trình cách ly kích hoạt. Kỹ thuật viên vui lòng rời Security Hub, di chuyển đến Power Substation để khôi phục nguồn điện khẩn cấp.",
+                    displayDuration = 8.5f
                 };
             }
 
-            if (string.IsNullOrEmpty(powerRestoredLine.subtitleText))
+            if (string.IsNullOrEmpty(powerRestoredLine.subtitleText) || powerRestoredLine.subtitleText.Contains("420 Kelvin"))
             {
                 powerRestoredLine = new DialogueEntry
                 {
                     messageId = "POWER_RESTORED",
-                    subtitleText = "[A.R.I.A]: Máy phát phụ trực tuyến. Chốt an toàn 01 đã giải phóng. Cảnh báo: Nhiệt độ lõi đạt 420 Kelvin — nguy cơ suy thoái nhiệt nghiêm trọng. Kích hoạt bộ chuyển hướng làm mát quang học ngay lập tức.",
-                    displayDuration = 7.0f
+                    subtitleText = "[A.R.I.A]: Máy phát phụ trực tuyến. Chốt an toàn 01 đã giải phóng. Cửa thông sang Cryo-Cooling Lab đã mở khóa. Kỹ thuật viên vui lòng tiến vào Cryo-Cooling Lab để cân chỉnh hệ thống làm mát quang học laser.",
+                    displayDuration = 8.0f
                 };
             }
 
-            if (string.IsNullOrEmpty(coreStabilizedLine.subtitleText))
+            if (string.IsNullOrEmpty(coreStabilizedLine.subtitleText) || coreStabilizedLine.subtitleText.Contains("chuyển hướng thành công"))
             {
                 coreStabilizedLine = new DialogueEntry
                 {
                     messageId = "CORE_STABILIZED",
-                    subtitleText = "[A.R.I.A]: Dòng làm mát đã chuyển hướng thành công. Nhiệt độ lõi ổn định tại 85%. Chốt an toàn 02 đã giải phóng. Giao thức cách ly yêu cầu xác thực định danh nhân sự để giải phóng chốt an toàn cuối cùng.",
-                    displayDuration = 7.5f
+                    subtitleText = "[A.R.I.A]: Dòng làm mát đã kích hoạt thành công. Lõi năng lượng đã ổn định an toàn. Chốt an toàn 02 đã giải phóng. Cửa dẫn vào Central Reactor Hub đã mở khóa. Tiến vào sảnh lò phản ứng để thực hiện xác thực nhân sự tại Terminal an ninh.",
+                    displayDuration = 8.5f
                 };
             }
 

@@ -1,6 +1,15 @@
-// Sector7LevelBuilder.cs — Fully Upgraded Level Builder
-// Generates Assets/Scenes/Sector7_Quarantine.unity with all zones wired.
-// STRICT OWNERSHIP: This file only. Do NOT modify Assets/Scripts/*.
+// Sector7LevelBuilder.cs — 5-Room Logical Facility Level Builder
+// Generates Assets/Scenes/Sector7_Quarantine.unity with 5 dedicated, logically separated rooms
+// connected by sliding bulkhead doors:
+//   Room 1: Security Command Hub (spawn point, workstation desk, terminal, datapad, clipboard, tools, monitors)
+//   Room 2: Power Substation (generator, battery crate, socket with clamp, breaker, floor conduits)
+//   Room 3: Cryo-Cooling Lab (laser emitter, 2 reflector pedestals, coolant exchanger with frosted pipes)
+//   Room 4: Central Quantum Reactor Hub (high-ceiling chamber, core in center, 2-wing blast door on south wall)
+//   Room 5: Decompression Chamber (Zone E, falling seal door, chemical fog sprayers, emergency maintenance hatch)
+// Sliding Bulkhead Doors:
+//   Door 1: Security to Power (starts open/unlocked)
+//   Door 2: Power to Cooling (unlocked when power is online)
+//   Door 3: Cooling to Reactor (unlocked when core is stabilized)
 // Unity 6000.6.7f1 / Built-in RP / Legacy Input / Zero external dependencies.
 using System.Collections.Generic;
 using System.IO;
@@ -19,19 +28,22 @@ namespace Sector7.EditorTools
 {
     public static class Sector7LevelBuilder
     {
-        // ── scene-level handles ────────────────────────────────────────
-        static Light[]       s_emergencyRedLights;
-        static Light[]       s_mainLabLights;
-        static Transform[]   s_rotatingAlarmBeacons;
-        static ParticleSystem s_smokeLeakPS;
-        static ParticleSystem s_sparkPS;
-        static ParticleSystem s_coolantSteamPS;
-        static AudioSource   s_alarmSirenSource;
-        static AudioSource   s_coreHumSource;
-        static Light[]       s_chamberStripLights;
-        static Transform     s_cameraTransform;
+        // ── Scene-level handles ────────────────────────────────────────
+        static Light[]         s_emergencyRedLights;
+        static Light[]         s_mainLabLights;
+        static Transform[]     s_rotatingAlarmBeacons;
+        static ParticleSystem  s_smokeLeakPS;
+        static ParticleSystem  s_sparkPS;
+        static ParticleSystem  s_coolantSteamPS;
+        static AudioSource     s_alarmSirenSource;
+        static AudioSource     s_coreHumSource;
+        static Light[]         s_chamberStripLights;
+        static Transform       s_cameraTransform;
 
         static BlastDoorController   s_blastDoor;
+        static BulkheadDoor          s_doorSecurityPower;
+        static BulkheadDoor          s_doorPowerCooling;
+        static BulkheadDoor          s_doorCoolingReactor;
         static TensionSystem         s_tensionSystem;
         static AIAssistant           s_aiAssistant;
         static DecompressionChamber  s_decompressionChamber;
@@ -48,34 +60,67 @@ namespace Sector7.EditorTools
             var root = new GameObject("Sector7_Room");
 
             SetupAmbientLighting();
-            CreateLaboratoryShell(root.transform);
+
+            // 1. Build Physical 5-Room Architecture & Perimeter/Dividing Walls
+            CreateFiveRoomFacilityShell(root.transform);
+
+            // 2. Sliding Bulkhead Doors connecting rooms
+            CreateInterRoomBulkheadDoors(root.transform);
+
+            // 3. Wall Conduits, High-Voltage Junction Boxes & Cable Trays
             CreateWallConduitsAndJunctionBoxes(root.transform);
+
+            // 4. Room 4: Central Quantum Reactor Hub (Center)
             CreateQuantumCore(root.transform);
 
-            s_blastDoor           = CreateBlastDoor(root.transform);
+            // 5. Zone A: Heavy 2-Wing Blast Door (South wall of Room 4)
+            s_blastDoor = CreateBlastDoor(root.transform);
+
+            // 6. Room 2: Power Substation (West Wing)
             CreatePowerStation(root.transform);
             CreateGeneratorFloorPowerCables(root.transform);
 
+            // 7. Room 3: Cryo-Cooling Lab (North Wing)
             CreateCoolingArray(root.transform);
             CreateCryogenicCoolantPipeRuns(root.transform);
 
+            // 8. Room 1: Security Command Hub (East Wing)
             CreateSecurityStation(root.transform);
+
+            // 9. Room 5: Decompression Chamber & Escape Corridor (Zone E)
             s_decompressionChamber = CreateDecompressionChamber(root.transform);
 
+            // 10. Floor Demarcations, Safety Striping & Walkway Ramps
             CreateWalkwayCableRampsAndFloorDemarcations(root.transform);
 
+            // 11. Player Rig (Spawns inside Room 1 - Security Command Hub)
             s_playerController = CreatePlayerRig(root.transform);
-            s_tensionSystem    = CreateTensionSystem(root.transform);
-            s_aiAssistant      = root.AddComponent<AIAssistant>();
 
-            // Game Manager
+            // 12. Tension System
+            s_tensionSystem = CreateTensionSystem(root.transform);
+
+            // 13. AI Assistant
+            s_aiAssistant = root.AddComponent<AIAssistant>();
+
+            // 14. Game Manager (Fully wired with all 3 bulkhead doors + blast door)
             var gmGo = new GameObject("Sector7_GameManager");
             gmGo.transform.SetParent(root.transform);
             var gm = gmGo.AddComponent<Sector7GameManager>();
-            gm.SetupReferences(s_blastDoor, s_tensionSystem, s_aiAssistant,
-                               s_decompressionChamber, s_playerController);
+            gm.SetupReferences(
+                s_blastDoor,
+                s_tensionSystem,
+                s_aiAssistant,
+                s_decompressionChamber,
+                s_playerController,
+                s_doorSecurityPower,
+                s_doorPowerCooling,
+                s_doorCoolingReactor);
+            gm.SetupInterRoomDoors(
+                s_doorSecurityPower,
+                s_doorPowerCooling,
+                s_doorCoolingReactor);
 
-            // HUD
+            // 15. HUD
             var hudGo = new GameObject("Sector7_HUD");
             hudGo.transform.SetParent(root.transform);
             var hud = hudGo.AddComponent<Sector7HUD>();
@@ -93,17 +138,13 @@ namespace Sector7.EditorTools
             };
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("<color=green>[Sector 7] GeneratePrototypeRoom → " + scenePath + "</color>");
+            Debug.Log("<color=green>[Sector 7] GeneratePrototypeRoom → " + scenePath + " (5 Dedicated Rooms Built)</color>");
         }
 
         // ═══════════════════════════════════════════════════════════════
         //  HELPERS
         // ═══════════════════════════════════════════════════════════════
 
-        /// <summary>
-        /// Load model prefab from Assets/Models/. If the .obj isn't importable
-        /// as a prefab, instantiate a primitive fallback instead.
-        /// </summary>
         public static GameObject CreateAssetModelOrPrimitive(
             string modelPath,
             PrimitiveType fallback,
@@ -117,19 +158,15 @@ namespace Sector7.EditorTools
         {
             GameObject go = null;
 
-            // Unity imports .obj as a model asset — load as GameObject prefab
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (prefab != null)
             {
                 go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                 go.name = goName;
-                // Strip any existing PrefabInstance connection so we own it fully
                 PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely,
                                                    InteractionMode.AutomatedAction);
-                // Remove mesh colliders — replace with BoxCollider below
                 foreach (var mc in go.GetComponentsInChildren<MeshCollider>())
                     Object.DestroyImmediate(mc);
-                // Apply material to all MeshRenderers
                 if (!string.IsNullOrEmpty(matPath))
                 {
                     var mat = LoadMaterial(matPath);
@@ -142,7 +179,6 @@ namespace Sector7.EditorTools
             {
                 go = GameObject.CreatePrimitive(fallback);
                 go.name = goName;
-                // Remove default collider (we add BoxCollider below)
                 var c = go.GetComponent<Collider>();
                 if (c != null) Object.DestroyImmediate(c);
                 if (!string.IsNullOrEmpty(matPath))
@@ -177,7 +213,6 @@ namespace Sector7.EditorTools
             return AssetDatabase.LoadAssetAtPath<AudioClip>(path);
         }
 
-        /// <summary>Create ParticleSystem with built-in Default-Particle material (no pink).</summary>
         public static ParticleSystem MakeParticles(
             Transform parent, string psName, Vector3 localPos,
             Color startColor, float rate = 5f)
@@ -204,12 +239,10 @@ namespace Sector7.EditorTools
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle     = 15f;
 
-            // Built-in Default-Particle material — prevents pink/magenta
             var psr = go.GetComponent<ParticleSystemRenderer>();
             var builtinMat = Resources.GetBuiltinResource<Material>("Default-Particle.mat");
             if (builtinMat == null)
             {
-                // Fallback: load any material from project
                 var guids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/Materials" });
                 if (guids.Length > 0)
                     builtinMat = AssetDatabase.LoadAssetAtPath<Material>(
@@ -224,7 +257,6 @@ namespace Sector7.EditorTools
             return ps;
         }
 
-        // ── Cube helper ───────────────────────────────────────────────
         static GameObject Cube(string name, Transform parent, Vector3 lpos, Vector3 scale,
                                 string matPath = null, bool collider = true)
         {
@@ -335,10 +367,12 @@ namespace Sector7.EditorTools
             go.transform.SetParent(parent, false);
             go.transform.localPosition = lpos;
             var lt = go.AddComponent<Light>();
-            lt.type      = LightType.Point;
-            lt.color     = col;
-            lt.intensity = intensity;
-            lt.range     = range;
+            lt.type           = LightType.Point;
+            lt.color          = col;
+            lt.intensity      = intensity;
+            lt.range          = range;
+            lt.shadows        = LightShadows.Soft;
+            lt.shadowStrength = 0.6f;
             return lt;
         }
 
@@ -368,97 +402,182 @@ namespace Sector7.EditorTools
         static void SetupAmbientLighting()
         {
             RenderSettings.ambientMode  = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.08f, 0.08f, 0.12f);
+            RenderSettings.ambientLight = new Color(0.08f, 0.09f, 0.14f);
 
             var dl = new GameObject("Directional_Light");
             dl.transform.eulerAngles = new Vector3(50, -30, 0);
             var lt = dl.AddComponent<Light>();
             lt.type           = LightType.Directional;
-            lt.color          = new Color(0.4f, 0.4f, 0.5f);
+            lt.color          = new Color(0.45f, 0.48f, 0.58f);
             lt.intensity      = 0.4f;
             lt.shadows        = LightShadows.Soft;
             lt.shadowStrength = 0.6f;
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  1.  LABORATORY SHELL
+        //  1. FIVE-ROOM FACILITY SHELL & STRUCTURAL ARCHITECTURE
         // ═══════════════════════════════════════════════════════════════
-        static void CreateLaboratoryShell(Transform root)
+        static void CreateFiveRoomFacilityShell(Transform root)
         {
-            var shell = new GameObject("Lab_Shell");
+            var shell = new GameObject("Facility_FiveRoom_Shell");
             shell.transform.SetParent(root, false);
             var t = shell.transform;
 
-            // Floor / Ceiling
-            Cube("Floor",   t, new Vector3(0,-0.25f, 0), new Vector3(16f,0.5f,16f),
-                 "Assets/Materials/Mat_SciFi_Floor.mat");
-            Cube("Ceiling", t, new Vector3(0, 4.25f, 0), new Vector3(16f,0.5f,16f));
+            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
+            var floorMat  = "Assets/Materials/Mat_SciFi_Floor.mat";
 
-            // Walls
-            var wallMat = "Assets/Materials/Mat_Metal_Wall.mat";
-            Cube("Wall_North", t, new Vector3(0,2f,8.25f),  new Vector3(16f,4f,0.5f), wallMat);
-            Cube("Wall_East",  t, new Vector3(8.25f,2f,0),  new Vector3(0.5f,4f,16f), wallMat);
-            Cube("Wall_West",  t, new Vector3(-8.25f,2f,0), new Vector3(0.5f,4f,16f), wallMat);
+            // ── A. FLOORS FOR ALL 4 FACILITY ROOMS (Floor Y: -0.25, thickness: 0.5) ─
+            // Room 1 (Security Command Hub, East): x[3.5..8.5], z[-8.0..1.2]
+            Cube("Floor_Room1_Security", t, new Vector3(6.0f, -0.25f, -3.4f), new Vector3(5.0f, 0.5f, 9.2f), floorMat);
+            // Room 2 (Power Substation, West): x[-8.5..-3.5], z[-8.0..1.2]
+            Cube("Floor_Room2_Power", t, new Vector3(-6.0f, -0.25f, -3.4f), new Vector3(5.0f, 0.5f, 9.2f), floorMat);
+            // Room 4 (Central Quantum Reactor Hub, Center): x[-3.5..3.5], z[-8.0..1.2]
+            Cube("Floor_Room4_Reactor", t, new Vector3(0.0f, -0.25f, -3.4f), new Vector3(7.0f, 0.5f, 9.2f), floorMat);
+            // Room 3 (Cryo-Cooling Lab, North): x[-8.5..8.5], z[1.2..8.5]
+            Cube("Floor_Room3_Cooling", t, new Vector3(0.0f, -0.25f, 4.85f), new Vector3(17.0f, 0.5f, 7.3f), floorMat);
 
-            // South wall split — 5m wide × 4m tall door opening at x=0
-            Cube("Wall_South_Left",  t, new Vector3(-5.25f,2f,-8.25f), new Vector3(5.5f,4f,0.5f), wallMat);
-            Cube("Wall_South_Right", t, new Vector3( 5.25f,2f,-8.25f), new Vector3(5.5f,4f,0.5f), wallMat);
-            Cube("Wall_South_Top",   t, new Vector3(0,4.25f,-8.25f),   new Vector3(5f,0.5f,0.5f), wallMat);
+            // ── B. CEILINGS FOR DEDICATED ROOMS ──────────────────────────────
+            // Room 1 (Security Hub): Height 4.0m -> ceiling y=4.25
+            Cube("Ceiling_Room1_Security", t, new Vector3(6.0f, 4.25f, -3.4f), new Vector3(5.0f, 0.5f, 9.2f), wallMat);
+            // Room 2 (Power Substation): Height 4.0m -> ceiling y=4.25
+            Cube("Ceiling_Room2_Power", t, new Vector3(-6.0f, 4.25f, -3.4f), new Vector3(5.0f, 0.5f, 9.2f), wallMat);
+            // Room 3 (Cryo-Cooling Lab): Height 4.2m -> ceiling y=4.45
+            Cube("Ceiling_Room3_Cooling", t, new Vector3(0.0f, 4.45f, 4.85f), new Vector3(17.0f, 0.5f, 7.3f), wallMat);
+            // Room 4 (Central Quantum Reactor Hub): Majestic High Ceiling 5.6m -> ceiling y=5.85!
+            Cube("Ceiling_Room4_Reactor", t, new Vector3(0.0f, 5.85f, -3.4f), new Vector3(7.0f, 0.5f, 9.2f), wallMat);
 
-            // Hazard stripes on floor edges
-            var stripMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
-            Cube("Hazard_N", t, new Vector3(0,0.01f, 7.5f), new Vector3(16f,0.02f,0.5f), stripMat, false);
-            Cube("Hazard_S", t, new Vector3(0,0.01f,-7.5f), new Vector3(16f,0.02f,0.5f), stripMat, false);
-            Cube("Hazard_E", t, new Vector3( 7.5f,0.01f,0), new Vector3(0.5f,0.02f,16f), stripMat, false);
-            Cube("Hazard_W", t, new Vector3(-7.5f,0.01f,0), new Vector3(0.5f,0.02f,16f), stripMat, false);
+            // ── C. OUTER BOUNDARY PERIMETER WALLS ─────────────────────────────
+            // North Outer Wall: z = 8.65, x[-8.5..8.5], height 4.4m
+            Cube("Wall_North_Outer", t, new Vector3(0.0f, 2.1f, 8.65f), new Vector3(17.5f, 4.2f, 0.5f), wallMat);
+            // East Outer Wall: x = 8.65, z[-8.0..8.5], height 4.4m
+            Cube("Wall_East_Outer", t, new Vector3(8.65f, 2.1f, 0.25f), new Vector3(0.5f, 4.2f, 17.5f), wallMat);
+            // West Outer Wall: x = -8.65, z[-8.0..8.5], height 4.4m
+            Cube("Wall_West_Outer", t, new Vector3(-8.65f, 2.1f, 0.25f), new Vector3(0.5f, 4.2f, 17.5f), wallMat);
 
-            // Biohazard sign on North wall (quad)
+            // South Outer Wall Segments:
+            // Room 1 South Wall: x[3.5..8.5], z = -8.25
+            Cube("Wall_South_Room1", t, new Vector3(6.0f, 2.0f, -8.25f), new Vector3(5.2f, 4.0f, 0.5f), wallMat);
+            // Room 2 South Wall: x[-8.5..-3.5], z = -8.25
+            Cube("Wall_South_Room2", t, new Vector3(-6.0f, 2.0f, -8.25f), new Vector3(5.2f, 4.0f, 0.5f), wallMat);
+
+            // Room 4 South Wall: split around 5m wide x 4m tall Blast Door opening at x=0
+            Cube("Wall_South_Reactor_Left",  t, new Vector3(-3.0f, 2.8f, -8.25f), new Vector3(1.2f, 5.6f, 0.5f), wallMat);
+            Cube("Wall_South_Reactor_Right", t, new Vector3( 3.0f, 2.8f, -8.25f), new Vector3(1.2f, 5.6f, 0.5f), wallMat);
+            Cube("Wall_South_Reactor_Top",   t, new Vector3( 0.0f, 4.8f, -8.25f), new Vector3(5.0f, 1.8f, 0.5f), wallMat);
+
+            // ── D. INTERIOR DIVIDING WALLS SEPARATING ROOMS ───────────────────
+            // 1. North Dividing Wall at z = 1.2 (separates Room 3 from Rooms 1, 2, 4)
+            // Height spans up to 4.2m. Has 2 doorways:
+            //   - Doorway 2 (Power to Cooling) at x = -5.5 (width 2.2m, height 2.5m)
+            //   - Doorway 3 (Cooling to Reactor) at x = 0 (width 2.2m, height 2.5m)
+            Cube("DivWall_North_W1",  t, new Vector3(-7.5f, 2.1f, 1.2f), new Vector3(2.2f, 4.2f, 0.4f), wallMat);
+            Cube("DivWall_North_Top2",t, new Vector3(-5.5f, 3.4f, 1.2f), new Vector3(2.2f, 1.6f, 0.4f), wallMat); // Above Door 2
+            Cube("DivWall_North_Mid1",t, new Vector3(-2.8f, 2.1f, 1.2f), new Vector3(3.4f, 4.2f, 0.4f), wallMat);
+            Cube("DivWall_North_Top3",t, new Vector3( 0.0f, 3.4f, 1.2f), new Vector3(2.2f, 1.6f, 0.4f), wallMat); // Above Door 3
+            Cube("DivWall_North_Mid2",t, new Vector3( 2.8f, 2.1f, 1.2f), new Vector3(3.4f, 4.2f, 0.4f), wallMat);
+            Cube("DivWall_North_E1",  t, new Vector3( 6.5f, 2.1f, 1.2f), new Vector3(4.2f, 4.2f, 0.4f), wallMat);
+
+            // 2. West Dividing Wall at x = -3.5 (separates Room 2 from Room 4)
+            // Height spans up to 4.0m with clerestory bulkhead up to 5.6m.
+            // Doorway at z = -4.5 (width 2.2m, height 2.5m) for cross-corridor access.
+            Cube("DivWall_West_North",  t, new Vector3(-3.5f, 2.0f, -1.5f), new Vector3(0.4f, 4.0f, 5.0f), wallMat);
+            Cube("DivWall_West_TopDoor",t, new Vector3(-3.5f, 3.3f, -4.5f), new Vector3(0.4f, 1.4f, 2.2f), wallMat); // Above corridor entry
+            Cube("DivWall_West_South",  t, new Vector3(-3.5f, 2.0f, -6.8f), new Vector3(0.4f, 4.0f, 2.4f), wallMat);
+            // High clerestory wall above Room 2 ceiling (y=4.0 to y=5.6) facing into Room 4:
+            Cube("Reactor_Clerestory_West", t, new Vector3(-3.5f, 4.8f, -3.4f), new Vector3(0.4f, 1.6f, 9.2f), wallMat);
+
+            // 3. East Dividing Wall at x = +3.5 (separates Room 1 from Room 4)
+            // Doorway for Door 1 at z = -4.5 (width 2.2m, height 2.5m).
+            // Observation window looking into Reactor Core at z = -1.5 (y=1.2 to 2.4).
+            Cube("DivWall_East_North",  t, new Vector3(3.5f, 2.0f, 0.0f),  new Vector3(0.4f, 4.0f, 2.0f), wallMat);
+            // Observation Window sill and header around z = -1.5:
+            Cube("DivWall_East_WinSill",t, new Vector3(3.5f, 0.6f, -1.8f), new Vector3(0.4f, 1.2f, 2.6f), wallMat);
+            Cube("DivWall_East_WinTop", t, new Vector3(3.5f, 3.2f, -1.8f), new Vector3(0.4f, 1.6f, 2.6f), wallMat);
+            // Armored reinforced glass pane for viewing Quantum Core:
+            var glass = Cube("Security_Observation_Glass", t, new Vector3(3.5f, 1.8f, -1.8f), new Vector3(0.08f, 1.2f, 2.4f), null, true);
+            var glassMat = LoadMaterial("Assets/Materials/Mat_Laser_Beam.mat");
+            if (glassMat) glass.GetComponent<MeshRenderer>().sharedMaterial = glassMat;
+
+            Cube("DivWall_East_Mid",    t, new Vector3(3.5f, 2.0f, -3.2f), new Vector3(0.4f, 4.0f, 0.6f), wallMat);
+            Cube("DivWall_East_TopDoor",t, new Vector3(3.5f, 3.3f, -4.5f), new Vector3(0.4f, 1.4f, 2.2f), wallMat); // Above Door 1
+            Cube("DivWall_East_South",  t, new Vector3(3.5f, 2.0f, -6.8f), new Vector3(0.4f, 4.0f, 2.4f), wallMat);
+            // High clerestory wall above Room 1 ceiling (y=4.0 to y=5.6) facing into Room 4:
+            Cube("Reactor_Clerestory_East", t, new Vector3(3.5f, 4.8f, -3.4f), new Vector3(0.4f, 1.6f, 9.2f), wallMat);
+
+            // ── E. STRUCTURAL STEEL SUPPORT PILLARS & GIRDERS ────────────────
+            // 4x Majestic Pillars in Room 4 (Central Quantum Reactor Hub)
+            Vector3[] rPillarPos = {
+                new Vector3(-3.3f, 2.8f, -7.0f), new Vector3(3.3f, 2.8f, -7.0f),
+                new Vector3(-3.3f, 2.8f,  0.5f), new Vector3(3.3f, 2.8f,  0.5f)
+            };
+            for (int i = 0; i < rPillarPos.Length; i++)
             {
-                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                q.name = "Biohazard_Sign";
-                Object.DestroyImmediate(q.GetComponent<Collider>());
-                q.transform.SetParent(t, false);
-                q.transform.localPosition    = new Vector3(0, 2.5f, 7.98f);
-                q.transform.localEulerAngles = new Vector3(0, 180f, 0);
-                q.transform.localScale       = new Vector3(1.2f, 1.2f, 1f);
-                var bm = LoadMaterial("Assets/Materials/Mat_Biohazard_Sign.mat");
-                if (bm) q.GetComponent<MeshRenderer>().sharedMaterial = bm;
+                var pp = rPillarPos[i];
+                Cube("Reactor_Pillar_" + i, t, pp, new Vector3(0.6f, 5.6f, 0.6f), wallMat);
+                Cube("Reactor_Pillar_" + i + "_Base", t, new Vector3(pp.x, 0.25f, pp.z), new Vector3(0.85f, 0.5f, 0.85f), wallMat, false);
+                Cube("Reactor_Pillar_" + i + "_Cap",  t, new Vector3(pp.x, 5.35f, pp.z), new Vector3(0.85f, 0.5f, 0.85f), wallMat, false);
             }
 
-            // 4× Ceiling lights
-            Vector3[] cPos = {
-                new Vector3(-4,4,-4), new Vector3(4,4,-4),
-                new Vector3(-4,4,4),  new Vector3(4,4,4)
+            // High overhead cross girders spanning Room 4 ceiling
+            Cube("Reactor_Girder_Z1", t, new Vector3(0f, 5.45f, -6.0f), new Vector3(7.0f, 0.3f, 0.4f), wallMat, false);
+            Cube("Reactor_Girder_Z2", t, new Vector3(0f, 5.45f, -3.0f), new Vector3(7.0f, 0.3f, 0.4f), wallMat, false);
+            Cube("Reactor_Girder_Z3", t, new Vector3(0f, 5.45f,  0.0f), new Vector3(7.0f, 0.3f, 0.4f), wallMat, false);
+            Cube("Reactor_Girder_X1", t, new Vector3(-2.0f, 5.45f, -3.4f), new Vector3(0.4f, 0.3f, 9.2f), wallMat, false);
+            Cube("Reactor_Girder_X2", t, new Vector3( 2.0f, 5.45f, -3.4f), new Vector3(0.4f, 0.3f, 9.2f), wallMat, false);
+
+            // ── F. ATMOSPHERIC PER-ROOM LIGHTING ─────────────────────────────
+            var mainLabLightsList = new List<Light>();
+
+            // Room 4 Lights (Reactor Hub): Majestic Cyan-White high floodlights
+            var rLt1 = AddPointLight(t, new Vector3(0f, 5.0f, -4.5f), new Color(0.85f, 0.92f, 1.0f), 1.3f, 12f, "ReactorHighLight_1");
+            var rLt2 = AddPointLight(t, new Vector3(0f, 5.0f, -1.0f), new Color(0.85f, 0.92f, 1.0f), 1.3f, 12f, "ReactorHighLight_2");
+            mainLabLightsList.Add(rLt1);
+            mainLabLightsList.Add(rLt2);
+
+            // Room 3 Lights (Cryo-Cooling Lab): Crisp Arctic Cyan panels
+            Vector3[] c3Pos = {
+                new Vector3(-4.5f, 3.8f, 3.5f), new Vector3(2.5f, 3.8f, 3.5f),
+                new Vector3(-4.5f, 3.8f, 6.8f), new Vector3(2.5f, 3.8f, 6.8f)
             };
-            var mainLightsList = new List<Light>();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < c3Pos.Length; i++)
             {
                 CreateAssetModelOrPrimitive(
                     "Assets/Models/Model_CeilingLight.obj", PrimitiveType.Cylinder,
-                    "CeilingLight_" + i, t, cPos[i], Vector3.zero,
+                    "CeilingLight_Cooling_" + i, t, c3Pos[i], Vector3.zero,
                     new Vector3(0.5f,0.18f,0.5f), null, false);
-                var lt = AddPointLight(t, cPos[i] + Vector3.down * 0.5f,
-                                       new Color(0.9f,0.95f,1f), 1.2f, 12f,
-                                       "MainLabLight_" + i);
-                lt.shadows = LightShadows.Soft;
-                mainLightsList.Add(lt);
+                var lt = AddPointLight(t, c3Pos[i] + Vector3.down * 0.4f,
+                                       new Color(0.45f, 0.85f, 1.0f), 1.2f, 9f,
+                                       "CoolingLabLight_" + i);
+                mainLabLightsList.Add(lt);
             }
-            s_mainLabLights = mainLightsList.ToArray();
 
-            // Emergency red lights
+            // Room 2 Lights (Power Substation): High-Voltage Industrial Amber
+            var pLt1 = AddPointLight(t, new Vector3(-6.0f, 3.6f, -3.0f), new Color(1.0f, 0.65f, 0.22f), 1.4f, 8f, "PowerSubstationLight_1");
+            var pLt2 = AddPointLight(t, new Vector3(-6.0f, 3.6f, -6.0f), new Color(1.0f, 0.60f, 0.20f), 1.2f, 7f, "PowerSubstationLight_2");
+            mainLabLightsList.Add(pLt1);
+            mainLabLightsList.Add(pLt2);
+
+            // Room 1 Lights (Security Command Hub): Clean Neutral / Surveillance Warm White
+            var sLt1 = AddPointLight(t, new Vector3(6.0f, 3.6f, -2.5f), new Color(0.92f, 0.95f, 1.0f), 1.2f, 8f, "SecurityHubLight_Desk");
+            var sLt2 = AddPointLight(t, new Vector3(6.0f, 3.6f, -5.5f), new Color(0.92f, 0.90f, 0.85f), 1.0f, 7f, "SecurityHubLight_Spawn");
+            mainLabLightsList.Add(sLt1);
+            mainLabLightsList.Add(sLt2);
+
+            s_mainLabLights = mainLabLightsList.ToArray();
+
+            // Emergency red lights (distributed across facility)
             Vector3[] redPos = {
-                new Vector3(-6,3,-6), new Vector3(6,3,-6),
-                new Vector3(-6,3, 6), new Vector3(6,3, 6),
-                new Vector3(0,3,0),   new Vector3(0,3,-5)
+                new Vector3(-6f, 3.2f, -3f), new Vector3(6f, 3.2f, -2.5f),
+                new Vector3(-5f, 3.5f,  5f), new Vector3(3f, 3.5f,  5f),
+                new Vector3( 0f, 4.5f, -2f), new Vector3(0f, 4.5f, -6f)
             };
             var redList = new List<Light>();
             for (int i = 0; i < redPos.Length; i++)
-                redList.Add(AddPointLight(t, redPos[i], Color.red, 0f, 6f,
-                                          "EmergencyRed_" + i));
+                redList.Add(AddPointLight(t, redPos[i], Color.red, 0f, 7f, "EmergencyRed_" + i));
             s_emergencyRedLights = redList.ToArray();
 
-            // Rotating alarm beacons
-            Vector3[] bPos = { new Vector3(0,3.8f,0), new Vector3(4,3.8f,4) };
+            // Rotating alarm beacons on Room 4 girder trims
+            Vector3[] bPos = { new Vector3(0f, 5.3f, -3.0f), new Vector3(0f, 5.3f, -6.0f) };
             var beaconList = new List<Transform>();
             for (int i = 0; i < 2; i++)
             {
@@ -469,9 +588,9 @@ namespace Sector7.EditorTools
                 sp.name = "Beacon_Sphere";
                 Object.DestroyImmediate(sp.GetComponent<Collider>());
                 sp.transform.SetParent(bGo.transform, false);
-                sp.transform.localScale = new Vector3(0.2f,0.2f,0.2f);
+                sp.transform.localScale = new Vector3(0.25f, 0.25f, 0.25f);
                 var bmat = new Material(Shader.Find("Standard"));
-                bmat.SetColor("_EmissionColor", new Color(1f,0.5f,0f)*2f);
+                bmat.SetColor("_EmissionColor", new Color(1f, 0.5f, 0f) * 2.5f);
                 bmat.EnableKeyword("_EMISSION");
                 sp.GetComponent<MeshRenderer>().sharedMaterial = bmat;
                 beaconList.Add(bGo.transform);
@@ -480,100 +599,153 @@ namespace Sector7.EditorTools
 
             // Shared particle systems
             s_smokeLeakPS    = MakeParticles(t, "SmokeLeakParticles",
-                                              new Vector3(0,0.5f,0),
-                                              new Color(0.6f,0.6f,0.6f,0.5f));
+                                              new Vector3(0, 0.5f, 0),
+                                              new Color(0.6f, 0.6f, 0.6f, 0.5f));
             s_sparkPS        = MakeParticles(t, "SparkParticles",
-                                              new Vector3(-4,1.5f,-4),
-                                              new Color(1f,0.8f,0.2f), 0f);
+                                              new Vector3(-6, 1.5f, -2.5f),
+                                              new Color(1f, 0.8f, 0.2f), 0f);
             s_coolantSteamPS = MakeParticles(t, "CoolantSteamParticles",
-                                              new Vector3(0,0,4),
-                                              new Color(0.5f,0.8f,1f,0.6f));
-
-            // 2× Storage Lockers
-            for (int i = 0; i < 2; i++)
-                CreateAssetModelOrPrimitive(
-                    "Assets/Models/Model_StorageLocker.obj", PrimitiveType.Cube,
-                    "StorageLocker_" + i, t,
-                    new Vector3(7.5f, 1.05f, (i == 0 ? 3f : -3f)),
-                    Vector3.zero, new Vector3(0.8f,2.1f,0.6f), null, true);
-
-            // Coolant pipes overhead
-            CreateAssetModelOrPrimitive(
-                "Assets/Models/Model_CoolantPipes.obj", PrimitiveType.Cylinder,
-                "CoolantPipes_Overhead", t,
-                new Vector3(0,3.5f,2f), Vector3.zero, new Vector3(0.3f,0.3f,1f),
-                null, false);
+                                              new Vector3(2.5f, 0.5f, 2.6f),
+                                              new Color(0.5f, 0.8f, 1f, 0.6f));
 
             // Audio sources
             var alarmGo = new GameObject("AlarmSiren_AudioSource");
             alarmGo.transform.SetParent(t, false);
-            alarmGo.transform.localPosition = new Vector3(0,3.5f,0);
+            alarmGo.transform.localPosition = new Vector3(0, 4.0f, -3.0f);
             s_alarmSirenSource = MakeAudioSource(alarmGo,
                 LoadAudioClip("Assets/Audio/Alarm_Siren.wav"), true);
 
             var humGo = new GameObject("CoreHum_AudioSource");
             humGo.transform.SetParent(t, false);
             s_coreHumSource = MakeAudioSource(humGo,
-                LoadAudioClip("Assets/Audio/Alarm_Siren.wav"), true, 0.3f);
+                LoadAudioClip("Assets/Audio/Alarm_Siren.wav"), true, 0.35f);
 
             // Chamber strip accent lights
             var stripList = new List<Light>();
-            Vector3[] slPos = { new Vector3(-8,1.5f,0), new Vector3(8,1.5f,0) };
+            Vector3[] slPos = { new Vector3(-3.4f, 2.2f, -4.5f), new Vector3(3.4f, 2.2f, -4.5f) };
             for (int i = 0; i < 2; i++)
-                stripList.Add(AddPointLight(t, slPos[i], new Color(1f,0.4f,0f), 0f, 10f,
-                                            "ChamberStripLight_" + i));
+                stripList.Add(AddPointLight(t, slPos[i], new Color(1f, 0.45f, 0f), 0f, 6f, "ChamberStripLight_" + i));
             s_chamberStripLights = stripList.ToArray();
-
-            // ── Structural Steel Support Pillars (8× along walls at 4m intervals) ─
-            // Lab perimeter is 16m × 16m (x[-8..8], z[-8..8], y[0..4]).
-            // Pillars placed 4m from corners:
-            // North wall (z=7.8): Pillar 01 (x=-4), Pillar 02 (x=4)
-            // East wall  (x=7.8): Pillar 03 (z=4),  Pillar 04 (z=-4)
-            // South wall (z=-7.8): Pillar 05 (x=4),  Pillar 06 (x=-4)
-            // West wall  (x=-7.8): Pillar 07 (z=-4), Pillar 08 (z=4)
-            var pillarConfigs = new[]
-            {
-                new { name = "Lab_Pillar_01", pos = new Vector3(-4f, 2f, 7.8f),  scale = new Vector3(0.6f, 4f, 0.4f), basePos = new Vector3(-4f, 0.15f, 7.75f), capPos = new Vector3(-4f, 3.85f, 7.75f), collarScale = new Vector3(0.75f, 0.3f, 0.5f), sconcePos = new Vector3(-4f, 2.3f, 7.55f), sconceScale = new Vector3(0.22f, 0.15f, 0.12f), lightPos = new Vector3(-4f, 2.2f, 7.42f) },
-                new { name = "Lab_Pillar_02", pos = new Vector3( 4f, 2f, 7.8f),  scale = new Vector3(0.6f, 4f, 0.4f), basePos = new Vector3( 4f, 0.15f, 7.75f), capPos = new Vector3( 4f, 3.85f, 7.75f), collarScale = new Vector3(0.75f, 0.3f, 0.5f), sconcePos = new Vector3( 4f, 2.3f, 7.55f), sconceScale = new Vector3(0.22f, 0.15f, 0.12f), lightPos = new Vector3( 4f, 2.2f, 7.42f) },
-                new { name = "Lab_Pillar_03", pos = new Vector3( 7.8f, 2f, 4f),  scale = new Vector3(0.4f, 4f, 0.6f), basePos = new Vector3( 7.75f, 0.15f, 4f), capPos = new Vector3( 7.75f, 3.85f, 4f), collarScale = new Vector3(0.5f, 0.3f, 0.75f), sconcePos = new Vector3( 7.55f, 2.3f, 4f), sconceScale = new Vector3(0.12f, 0.15f, 0.22f), lightPos = new Vector3( 7.42f, 2.2f, 4f) },
-                new { name = "Lab_Pillar_04", pos = new Vector3( 7.8f, 2f, -4f), scale = new Vector3(0.4f, 4f, 0.6f), basePos = new Vector3( 7.75f, 0.15f, -4f), capPos = new Vector3( 7.75f, 3.85f, -4f), collarScale = new Vector3(0.5f, 0.3f, 0.75f), sconcePos = new Vector3( 7.55f, 2.3f, -4f), sconceScale = new Vector3(0.12f, 0.15f, 0.22f), lightPos = new Vector3( 7.42f, 2.2f, -4f) },
-                new { name = "Lab_Pillar_05", pos = new Vector3( 4f, 2f, -7.8f), scale = new Vector3(0.6f, 4f, 0.4f), basePos = new Vector3( 4f, 0.15f, -7.75f), capPos = new Vector3( 4f, 3.85f, -7.75f), collarScale = new Vector3(0.75f, 0.3f, 0.5f), sconcePos = new Vector3( 4f, 2.3f, -7.55f), sconceScale = new Vector3(0.22f, 0.15f, 0.12f), lightPos = new Vector3( 4f, 2.2f, -7.42f) },
-                new { name = "Lab_Pillar_06", pos = new Vector3(-4f, 2f, -7.8f), scale = new Vector3(0.6f, 4f, 0.4f), basePos = new Vector3(-4f, 0.15f, -7.75f), capPos = new Vector3(-4f, 3.85f, -7.75f), collarScale = new Vector3(0.75f, 0.3f, 0.5f), sconcePos = new Vector3(-4f, 2.3f, -7.55f), sconceScale = new Vector3(0.22f, 0.15f, 0.12f), lightPos = new Vector3(-4f, 2.2f, -7.42f) },
-                new { name = "Lab_Pillar_07", pos = new Vector3(-7.8f, 2f, -4f), scale = new Vector3(0.4f, 4f, 0.6f), basePos = new Vector3(-7.75f, 0.15f, -4f), capPos = new Vector3(-7.75f, 3.85f, -4f), collarScale = new Vector3(0.5f, 0.3f, 0.75f), sconcePos = new Vector3(-7.55f, 2.3f, -4f), sconceScale = new Vector3(0.12f, 0.15f, 0.22f), lightPos = new Vector3(-7.42f, 2.2f, -4f) },
-                new { name = "Lab_Pillar_08", pos = new Vector3(-7.8f, 2f, 4f),  scale = new Vector3(0.4f, 4f, 0.6f), basePos = new Vector3(-7.75f, 0.15f, 4f), capPos = new Vector3(-7.75f, 3.85f, 4f), collarScale = new Vector3(0.5f, 0.3f, 0.75f), sconcePos = new Vector3(-7.55f, 2.3f, 4f), sconceScale = new Vector3(0.12f, 0.15f, 0.22f), lightPos = new Vector3(-7.42f, 2.2f, 4f) }
-            };
-
-            var sconceAmberColor = new Color(1.0f, 0.65f, 0.25f);
-            for (int i = 0; i < pillarConfigs.Length; i++)
-            {
-                var cfg = pillarConfigs[i];
-                // Main pillar shaft
-                Cube(cfg.name, t, cfg.pos, cfg.scale, wallMat);
-                // Base footing & top capital
-                Cube(cfg.name + "_Base", t, cfg.basePos, cfg.collarScale, wallMat, false);
-                Cube(cfg.name + "_Cap",  t, cfg.capPos,  cfg.collarScale, wallMat, false);
-
-                // Subtle warm/amber accent wall sconce
-                Cube(cfg.name + "_SconceFixture", t, cfg.sconcePos, cfg.sconceScale, wallMat, false);
-                AddPointLight(t, cfg.lightPos, sconceAmberColor, 0.4f, 4.5f, cfg.name + "_SconceLight");
-            }
-
-            // ── Ceiling Girder Trims (Structural cross beams & perimeter framing) ─
-            // Longitudinal girders (Z-span at x=±4)
-            Cube("Ceiling_Girder_X_Neg4", t, new Vector3(-4f, 3.9f, 0f), new Vector3(0.4f, 0.2f, 16f), wallMat, false);
-            Cube("Ceiling_Girder_X_Pos4", t, new Vector3( 4f, 3.9f, 0f), new Vector3(0.4f, 0.2f, 16f), wallMat, false);
-            // Transverse girders (X-span at z=±4)
-            Cube("Ceiling_Girder_Z_Neg4", t, new Vector3(0f, 3.9f, -4f), new Vector3(16f, 0.2f, 0.4f), wallMat, false);
-            Cube("Ceiling_Girder_Z_Pos4", t, new Vector3(0f, 3.9f,  4f), new Vector3(16f, 0.2f, 0.4f), wallMat, false);
-            // Perimeter ceiling cornice trims
-            Cube("Ceiling_Trim_North", t, new Vector3(0f, 3.95f, 7.85f),  new Vector3(16f, 0.15f, 0.3f), wallMat, false);
-            Cube("Ceiling_Trim_South", t, new Vector3(0f, 3.95f, -7.85f), new Vector3(16f, 0.15f, 0.3f), wallMat, false);
-            Cube("Ceiling_Trim_East",  t, new Vector3( 7.85f, 3.95f, 0f), new Vector3(0.3f, 0.15f, 16f), wallMat, false);
-            Cube("Ceiling_Trim_West",  t, new Vector3(-7.85f, 3.95f, 0f), new Vector3(0.3f, 0.15f, 16f), wallMat, false);
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  2.  QUANTUM CORE (world 0,0,0)
+        //  2. INTER-ROOM BULKHEAD DOORS
+        // ═══════════════════════════════════════════════════════════════
+        static void CreateInterRoomBulkheadDoors(Transform root)
+        {
+            var grp = new GameObject("InterRoom_Bulkhead_Doors");
+            grp.transform.SetParent(root, false);
+            var t = grp.transform;
+
+            // Door 1: Security Command Hub (Room 1) to Power Substation (Room 2)
+            // Positioned at X = +3.5, Z = -4.5 (Room 1 west doorway).
+            // Starts OPEN and UNLOCKED!
+            s_doorSecurityPower = CreateBulkheadDoor(
+                t,
+                "Door_Security_Power",
+                "Door_01_Security_Power",
+                new Vector3(3.5f, 0f, -4.5f),
+                new Vector3(0f, 90f, 0f),
+                startOpen: true,
+                startLocked: false);
+
+            // Door 2: Power Substation (Room 2) to Cryo-Cooling Lab (Room 3)
+            // Positioned at X = -5.5, Z = +1.2 (Room 2 north doorway).
+            // Starts CLOSED and LOCKED. Unlocks & opens when power is restored!
+            s_doorPowerCooling = CreateBulkheadDoor(
+                t,
+                "Door_Power_Cooling",
+                "Door_02_Power_Cooling",
+                new Vector3(-5.5f, 0f, 1.2f),
+                Vector3.zero,
+                startOpen: false,
+                startLocked: true);
+
+            // Door 3: Cryo-Cooling Lab (Room 3) to Central Quantum Reactor Hub (Room 4)
+            // Positioned at X = 0f, Z = +1.2 (Room 4 north doorway).
+            // Starts CLOSED and LOCKED. Unlocks & opens when core is stabilized!
+            s_doorCoolingReactor = CreateBulkheadDoor(
+                t,
+                "Door_Cooling_Reactor",
+                "Door_03_Cooling_Reactor",
+                new Vector3(0f, 0f, 1.2f),
+                Vector3.zero,
+                startOpen: false,
+                startLocked: true);
+        }
+
+        static BulkheadDoor CreateBulkheadDoor(
+            Transform parent,
+            string goName,
+            string doorId,
+            Vector3 localPos,
+            Vector3 localEuler,
+            bool startOpen,
+            bool startLocked)
+        {
+            var doorGo = new GameObject(goName);
+            doorGo.transform.SetParent(parent, false);
+            doorGo.transform.localPosition = localPos;
+            doorGo.transform.localEulerAngles = localEuler;
+            var t = doorGo.transform;
+
+            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
+            var panelMat  = "Assets/Materials/Mat_BlastDoor_Caution.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var ledRed    = LoadMaterial("Assets/Materials/Mat_LED_Red.mat");
+            var ledGreen  = LoadMaterial("Assets/Materials/Mat_LED_Green.mat");
+
+            // ── Door Frame (2.2m tall × 1.8m opening) ─────────────────
+            Cube("Door_Frame_Left",  t, new Vector3(-1.05f, 1.15f, 0f), new Vector3(0.3f, 2.3f, 0.4f), wallMat, true);
+            Cube("Door_Frame_Right", t, new Vector3( 1.05f, 1.15f, 0f), new Vector3(0.3f, 2.3f, 0.4f), wallMat, true);
+            Cube("Door_Frame_Top",   t, new Vector3( 0.0f,  2.45f, 0f), new Vector3(2.4f, 0.3f, 0.4f), wallMat, true);
+
+            // Hazard stripe floor threshold plate
+            Cube("Door_Threshold_Plate", t, new Vector3(0f, 0.015f, 0f), new Vector3(1.8f, 0.02f, 0.45f), hazardMat, false);
+
+            // ── 2 Sliding Door Panels (0.95m wide each, sliding left & right) ─
+            var leftPanel = Cube("Door_Panel_Left", t, new Vector3(-0.45f, 1.15f, 0f), new Vector3(0.95f, 2.2f, 0.12f), panelMat, true);
+            var rightPanel = Cube("Door_Panel_Right", t, new Vector3(0.45f, 1.15f, 0f), new Vector3(0.95f, 2.2f, 0.12f), panelMat, true);
+
+            // ── Status LED Sphere & Soft-Shadow Status Light ──────────
+            var ledGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ledGo.name = "Door_Status_LED";
+            Object.DestroyImmediate(ledGo.GetComponent<Collider>());
+            ledGo.transform.SetParent(t, false);
+            ledGo.transform.localPosition = new Vector3(0f, 2.45f, 0.22f);
+            ledGo.transform.localScale    = new Vector3(0.1f, 0.1f, 0.1f);
+            var ledMr = ledGo.GetComponent<MeshRenderer>();
+            if (ledMr) ledMr.sharedMaterial = startLocked ? ledRed : ledGreen;
+
+            var statusLt = AddPointLight(t, new Vector3(0f, 2.45f, 0.35f),
+                startLocked ? Color.red : Color.green, 0.8f, 3.5f, "Door_Status_Light");
+
+            // ── Audio & BulkheadDoor Component ────────────────────────
+            var audioSrc = MakeAudioSource(doorGo, LoadAudioClip("Assets/Audio/Door_Slide.wav"));
+            var openClip = LoadAudioClip("Assets/Audio/Door_Slide.wav");
+            var unlockClip = LoadAudioClip("Assets/Audio/Bolt_Unlock.wav");
+
+            var bulkhead = doorGo.AddComponent<BulkheadDoor>();
+            bulkhead.SetupReferences(
+                doorId,
+                leftPanel.transform,
+                new Vector3(-0.95f, 0f, 0f),
+                rightPanel.transform,
+                new Vector3(0.95f, 0f, 0f),
+                ledMr,
+                statusLt,
+                ledRed,
+                ledGreen,
+                audioSrc,
+                openClip,
+                unlockClip);
+
+            bulkhead.SetInitialState(startOpen, startLocked);
+            return bulkhead;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  3. ROOM 4 — CENTRAL QUANTUM REACTOR HUB (world 0,0,0)
         // ═══════════════════════════════════════════════════════════════
         static void CreateQuantumCore(Transform root)
         {
@@ -600,12 +772,12 @@ namespace Sector7.EditorTools
             var cm = LoadMaterial("Assets/Materials/Mat_Core_Glow.mat");
             if (cm) sphere.GetComponent<MeshRenderer>().sharedMaterial = cm;
 
-            var pl = AddPointLight(t, new Vector3(0,1.5f,0),
-                                   new Color(0.3f,0.8f,1f), 2.5f, 8f, "Core_Pulsing_Light");
+            var pl = AddPointLight(t, new Vector3(0, 1.5f, 0),
+                                   new Color(0.25f, 0.85f, 1.0f), 2.5f, 10f, "Core_Pulsing_Light");
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  3.  ZONE A — BLAST DOOR (world 0,0,-8)
+        //  4. ZONE A — BLAST DOOR (South wall of Room 4 at world 0,0,-8)
         // ═══════════════════════════════════════════════════════════════
         static BlastDoorController CreateBlastDoor(Transform root)
         {
@@ -614,23 +786,21 @@ namespace Sector7.EditorTools
             grp.transform.localPosition = new Vector3(0,0,-8f);
             var t = grp.transform;
 
-            // ── HOLLOW 3-piece frame (opening 5m wide × 4m tall, x=[-2.5..+2.5]) ─
-            // Per coordinator: Left pos=(-2.3,2,0) scale=(0.3,4,0.4), Right=(2.3,2,0), Top=(0,3.85,0) scale=(4.9,0.3,0.4)
             var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
             var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
 
-            var fLeft  = Cube("Door_Frame_Left",  t, new Vector3(-2.3f,2f,0), new Vector3(0.3f,4f,0.4f), wallMat, false);
-            var fRight = Cube("Door_Frame_Right", t, new Vector3(2.3f,2f,0),  new Vector3(0.3f,4f,0.4f), wallMat, false);
-            var fTop   = Cube("Door_Frame_Top",   t, new Vector3(0,3.85f,0),  new Vector3(4.9f,0.3f,0.4f), wallMat, false);
-            // No colliders on frame pieces per coordinator spec
+            // Frame (opening 5m wide × 4m tall, x=[-2.5..+2.5])
+            Cube("Door_Frame_Left",  t, new Vector3(-2.3f,2f,0), new Vector3(0.3f,4f,0.4f), wallMat, false);
+            Cube("Door_Frame_Right", t, new Vector3( 2.3f,2f,0), new Vector3(0.3f,4f,0.4f), wallMat, false);
+            Cube("Door_Frame_Top",   t, new Vector3(0,3.85f,0),  new Vector3(4.9f,0.3f,0.4f), wallMat, false);
 
-            // ── Visual Demarcation Trims around Blast Door Frame ────────────────
+            // Demarcation trims around frame
             Cube("BlastDoor_Demarcation_Left",  t, new Vector3(-2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardMat, false);
             Cube("BlastDoor_Demarcation_Right", t, new Vector3( 2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardMat, false);
             Cube("BlastDoor_Demarcation_Top",   t, new Vector3(0f, 4.02f, 0.05f), new Vector3(5.08f, 0.12f, 0.45f), hazardMat, false);
             Cube("BlastDoor_Threshold_Caution", t, new Vector3(0f, 0.01f, 0.35f), new Vector3(5f, 0.02f, 0.5f), hazardMat, false);
 
-            // ── Left & Right Door Panels ──────────────────────────────
+            // Left & Right Door Panels
             var leftPanel = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_BlastDoor.obj", PrimitiveType.Cube, "Left_Door_Panel",
                 t, new Vector3(-1.0f,1.8f,0f), Vector3.zero, Vector3.one,
@@ -641,7 +811,7 @@ namespace Sector7.EditorTools
                 t, new Vector3(1.0f,1.8f,0f), new Vector3(0,180f,0), Vector3.one,
                 "Assets/Materials/Mat_BlastDoor_Caution.mat", true);
 
-            // ── 3 Hydraulic Bolts + LEDs ──────────────────────────────
+            // 3 Hydraulic Bolts + LEDs
             var ledRed   = LoadMaterial("Assets/Materials/Mat_LED_Red.mat");
             var ledGreen = LoadMaterial("Assets/Materials/Mat_LED_Green.mat");
             var bolts    = new BlastDoorController.BoltMechanism[3];
@@ -691,7 +861,7 @@ namespace Sector7.EditorTools
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  4.  ZONE B — POWER STATION (world -6.5,0,-3)
+        //  5. ROOM 2 — POWER SUBSTATION (West Wing, world -6.5, 0, -3)
         // ═══════════════════════════════════════════════════════════════
         static void CreatePowerStation(Transform root)
         {
@@ -700,16 +870,16 @@ namespace Sector7.EditorTools
             grp.transform.localPosition = new Vector3(-6.5f,0,-3f);
             var t = grp.transform;
 
-            // Generator
+            // Auxiliary Generator
             CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_Generator.obj", PrimitiveType.Cube,
                 "Auxiliary_Generator", t, Vector3.zero, Vector3.zero, Vector3.one,
                 "Assets/Materials/Mat_Generator_Panel.mat", true);
 
-            // PowerCell crate/pedestal
+            // PowerCell crate / pedestal
             Cube("PowerCell_Crate", t, new Vector3(1.5f,0.3f,1.5f), new Vector3(0.6f,0.6f,0.6f));
 
-            // PowerCell — world (-5f, 0.4f, -4.5f) → local (1.5, 0.75, 1.5)
+            // Energy Power Cell
             var cellGo = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_PowerCell.obj", PrimitiveType.Cylinder,
                 "Energy_Power_Cell", t,
@@ -717,7 +887,6 @@ namespace Sector7.EditorTools
                 new Vector3(0.3f,0.5f,0.3f),
                 "Assets/Materials/Mat_PowerCell_Core.mat", false);
 
-            // Remove any MeshCollider, use CapsuleCollider (Rigidbody-safe)
             foreach (var mc in cellGo.GetComponentsInChildren<MeshCollider>())
                 Object.DestroyImmediate(mc);
             var cap = cellGo.AddComponent<CapsuleCollider>();
@@ -757,7 +926,8 @@ namespace Sector7.EditorTools
             sockLtGo.transform.localPosition = new Vector3(0.2f,0.4f,0f);
             var sockLt = sockLtGo.AddComponent<Light>();
             sockLt.type = LightType.Point; sockLt.color = Color.red;
-            sockLt.intensity = 0.5f; sockLt.range = 1f;
+            sockLt.intensity = 0.6f; sockLt.range = 1.5f;
+            sockLt.shadows = LightShadows.Soft;
 
             // Socket sparks
             var sockSparks = MakeParticles(sockGo.transform, "Socket_Sparks",
@@ -773,31 +943,13 @@ namespace Sector7.EditorTools
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  5.  ZONE C — LASER COOLING ARRAY
-        //
-        //  Reflection chain (verified):
-        //   Emitter at (-5.5, 1.2, 2.5) → fires +Z (rotation 0,0,0)
-        //   Reflector_01 at (-5.5, 0, 6.2):
-        //     Mirror_Head yaw=90° (initially). After 1×[E] → yaw=135°.
-        //     Normal direction at yaw 135°: (-sin135°, 0, -cos135°) ≈ (-0.707, 0, +0.707)
-        //     Reflect(d=+Z, n=N135) = d - 2(d·n)n = (0,0,1)-2(-0.707)(-0.707,0,+0.707)
-        //       = (0,0,1) - 2(−0.5)(−0.707,0,+0.707) = (0,0,1)+(−0.707,0,0.707)... 
-        //       Actually: d·n = 0*(-0.707)+0*0+1*(0.707)=0.707
-        //       Reflect = (0,0,1) - 2*0.707*(-0.707,0,0.707) = (0,0,1)+(1,0,-1) = (1,0,0) = +X ✓
-        //   Reflector_02 at (2.5, 0, 6.2):
-        //     Mirror_Head yaw=0° (initially). After 1×[E] → yaw=45°.
-        //     Normal at yaw 45°: (-sin45°, 0, -cos45°) ≈ (-0.707, 0, -0.707)
-        //     Reflect(d=+X, n=N45): d·n = 1*(-0.707)+0+0 = -0.707
-        //     Reflect = (1,0,0) - 2*(-0.707)*(-0.707,0,-0.707) = (1,0,0)-(1,0,1)=(0,0,-1)=-Z ✓
-        //   CoolantReceiver at (2.5, 0, 2.6) rot (0,180,0):
-        //     Lens faces +Z (model lens at -Z, 180° Y-rotation flips it to +Z).
-        //     -Z beam from Reflector_02 arrives from +Z side → hits lens ✓
+        //  6. ROOM 3 — CRYO-COOLING LAB (North Wing)
         // ═══════════════════════════════════════════════════════════════
         static void CreateCoolingArray(Transform root)
         {
             var grp = new GameObject("Zone_C_CoolingArray");
             grp.transform.SetParent(root, false);
-            grp.transform.position = Vector3.zero; // world-space origin
+            grp.transform.position = Vector3.zero;
             var t = grp.transform;
 
             var laserBeamMat = LoadMaterial("Assets/Materials/Mat_Laser_Beam.mat");
@@ -809,31 +961,28 @@ namespace Sector7.EditorTools
             var emGo = new GameObject("Laser_Emitter_Unit");
             emGo.transform.SetParent(t, false);
             emGo.transform.position    = new Vector3(-5.5f, 1.2f, 2.5f);
-            emGo.transform.eulerAngles = Vector3.zero; // barrel = +Z
+            emGo.transform.eulerAngles = Vector3.zero; // fires +Z
 
-            // Load model as visual child (layer 2 = Ignore Raycast → no self-hit)
             var emModel = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_LaserEmitter.obj", PrimitiveType.Cylinder,
                 "Emitter_Mesh", emGo.transform,
                 Vector3.zero, Vector3.zero, Vector3.one, null, false);
             foreach (var mr in emModel.GetComponentsInChildren<MeshRenderer>(true))
-                mr.gameObject.layer = 2;
+                mr.gameObject.layer = 2; // Ignore Raycast
             emModel.layer = 2;
 
-            // BoxCollider on root (layer 0) for PlayerInteractor
             var emCol = emGo.AddComponent<BoxCollider>();
             emCol.size   = new Vector3(0.52f,0.64f,1.07f);
             emCol.center = Vector3.zero;
 
-            // Nozzle light
             var nozzleLtGo = new GameObject("Nozzle_Light");
             nozzleLtGo.transform.SetParent(emGo.transform, false);
             nozzleLtGo.transform.localPosition = new Vector3(0,0,0.65f);
             var nozzleLt = nozzleLtGo.AddComponent<Light>();
             nozzleLt.type = LightType.Point; nozzleLt.color = new Color(0,1f,0.5f);
             nozzleLt.intensity = 0f; nozzleLt.range = 3f;
+            nozzleLt.shadows = LightShadows.Soft;
 
-            // Hit sparks
             var emSparks = MakeParticles(emGo.transform, "Emitter_HitSparks",
                                           new Vector3(0,0,0.65f), new Color(0,1f,0.3f), 0f);
             var esMain = emSparks.main; esMain.loop = false; esMain.playOnAwake = false;
@@ -862,31 +1011,27 @@ namespace Sector7.EditorTools
                 "Exchanger_Mesh", exGo.transform,
                 Vector3.zero, Vector3.zero, Vector3.one, null, false);
 
-            // BoxCollider covering lens at y=1.2 for laser hit
             var exLensCol = exGo.AddComponent<BoxCollider>();
             exLensCol.size   = new Vector3(0.8f,0.4f,0.8f);
             exLensCol.center = new Vector3(0f,1.2f,0f);
 
-            // Interactor collider at eye level
             var exIntCol = exGo.AddComponent<BoxCollider>();
             exIntCol.size   = new Vector3(1.0f,1.0f,0.5f);
             exIntCol.center = new Vector3(0f,1.2f,0f);
 
-            // Coolant steam VFX
             var coolSteamPS = MakeParticles(exGo.transform, "Coolant_SteamVfx",
                                              new Vector3(0,1.2f,0.3f),
                                              new Color(0.5f,0.8f,1f,0.8f), 0f);
             var csm = coolSteamPS.main; csm.loop = false; csm.playOnAwake = false;
 
-            // Sensor glow light
             var sensorLtGo = new GameObject("Sensor_Glow_Light");
             sensorLtGo.transform.SetParent(exGo.transform, false);
             sensorLtGo.transform.localPosition = new Vector3(0,1.2f,0.3f);
             var sensorLt = sensorLtGo.AddComponent<Light>();
             sensorLt.type = LightType.Point; sensorLt.color = Color.cyan;
-            sensorLt.intensity = 0f; sensorLt.range = 2f;
+            sensorLt.intensity = 0f; sensorLt.range = 2.5f;
+            sensorLt.shadows = LightShadows.Soft;
 
-            // Indicator sphere
             var indGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             indGo.name = "Receiver_Indicator";
             Object.DestroyImmediate(indGo.GetComponent<Collider>());
@@ -908,31 +1053,26 @@ namespace Sector7.EditorTools
                                    Vector3 worldPos, float startYaw,
                                    Material mirrorMat)
         {
-            // Pedestal root (at world position)
             var pedGo = new GameObject(goName);
             pedGo.transform.SetParent(parent, false);
             pedGo.transform.position    = worldPos;
             pedGo.transform.eulerAngles = Vector3.zero;
 
-            // Load pedestal model as visual child
             var pedModel = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_LaserReflector.obj", PrimitiveType.Cylinder,
                 "Pedestal_Mesh", pedGo.transform,
                 Vector3.zero, Vector3.zero,
                 new Vector3(0.76f,0.95f,0.06f), null, false);
 
-            // BoxCollider on pedestal only (y <= 0.95m) so it never blocks the y=1.2m laser beam
             var intCol = pedGo.AddComponent<BoxCollider>();
             intCol.size   = new Vector3(0.75f, 0.95f, 0.75f);
             intCol.center = new Vector3(0f, 0.475f, 0f);
 
-            // Mirror_Head: rotatable child at localPos (0, 1.2, 0)
             var mirrorHead = new GameObject("Mirror_Head");
             mirrorHead.transform.SetParent(pedGo.transform, false);
             mirrorHead.transform.localPosition    = new Vector3(0f,1.2f,0f);
             mirrorHead.transform.localEulerAngles = new Vector3(0f, startYaw, 0f);
 
-            // Mirror_Surface: flat slab on Mirror_Head
             var surfGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
             surfGo.name = "Mirror_Surface";
             Object.DestroyImmediate(surfGo.GetComponent<BoxCollider>());
@@ -942,19 +1082,16 @@ namespace Sector7.EditorTools
             surfGo.transform.localScale       = new Vector3(0.8f,0.8f,0.05f);
             if (mirrorMat) surfGo.GetComponent<MeshRenderer>().sharedMaterial = mirrorMat;
 
-            // BoxCollider on mirror surface for laser raycast hit
             var mbc = surfGo.AddComponent<BoxCollider>();
             mbc.size   = Vector3.one;
             mbc.center = Vector3.zero;
 
-            // LaserReflector component
             var reflector = pedGo.AddComponent<LaserReflector>();
             reflector.SetupHead(mirrorHead.transform, 45f);
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  6.  ZONE D — SECURITY STATION (world 6.2, 0, -2.5)
-        //  Group rot (0,-90,0): local -Z → world -X, screen faces -X (player)
+        //  7. ROOM 1 — SECURITY COMMAND HUB (East Wing, world 6.2, 0, -2.5)
         // ═══════════════════════════════════════════════════════════════
         static void CreateSecurityStation(Transform root)
         {
@@ -964,13 +1101,13 @@ namespace Sector7.EditorTools
             grp.transform.localEulerAngles = new Vector3(0f,-90f,0f);
             var t = grp.transform;
 
-            // Research Desk (tabletop top at y=1.00m)
+            // Research Desk
             CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_ResearchDesk.obj", PrimitiveType.Cube,
                 "Research_Desk", t, Vector3.zero, Vector3.zero, Vector3.one,
                 null, true);
 
-            // Security Terminal (front face = -Z local = -X world)
+            // Security Terminal
             var termGo = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_SecurityTerminal.obj", PrimitiveType.Cube,
                 "Mainframe_Terminal", t,
@@ -978,8 +1115,6 @@ namespace Sector7.EditorTools
                 new Vector3(0.9f,1.0f,0.4f),
                 null, true);
 
-            // Screen overlay quad IN FRONT of terminal (-Z local face of terminal model)
-            // TerminalScreen z[-0.15,-0.02] → quad at z=-0.21 (just in front), tilt 12.5° down
             var screenQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             screenQuad.name = "Terminal_Screen_Overlay";
             Object.DestroyImmediate(screenQuad.GetComponent<Collider>());
@@ -990,7 +1125,6 @@ namespace Sector7.EditorTools
             var screenMat = LoadMaterial("Assets/Materials/Mat_Computer_Screen.mat");
             if (screenMat) screenQuad.GetComponent<MeshRenderer>().sharedMaterial = screenMat;
 
-            // TextMesh for terminal text (rotated 180 on Y so it faces -Z toward the player, not mirrored)
             var textGo = new GameObject("Terminal_Screen_Text");
             textGo.transform.SetParent(screenQuad.transform, false);
             textGo.transform.localPosition    = new Vector3(0f,0f,-0.01f);
@@ -1039,12 +1173,45 @@ namespace Sector7.EditorTools
             alCol.size = new Vector3(0.25f,0.15f,0.2f);
             alGo.AddComponent<AudioLogPlayer>();
 
-            // Workstation accessories (diagnostic datapad, clipboard, technician tools, under-desk tower, task lamp)
+            // Workstation accessories (datapad, clipboard, tools, PC tower, task lamp)
             CreateWorkstationAccessories(t);
+
+            // Wall-mounted Security Status Monitors Array in Room 1
+            CreateSecurityStatusMonitors(root);
+        }
+
+        static void CreateSecurityStatusMonitors(Transform root)
+        {
+            var monGrp = new GameObject("Room1_Security_Monitors");
+            monGrp.transform.SetParent(root, false);
+            monGrp.transform.localPosition = new Vector3(8.4f, 2.4f, -4.5f);
+            monGrp.transform.localEulerAngles = new Vector3(0f, -90f, 0f);
+            var t = monGrp.transform;
+
+            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
+            var screenMat = "Assets/Materials/Mat_Computer_Screen.mat";
+
+            // Monitor mount frame
+            Cube("Monitor_Frame_Backplate", t, Vector3.zero, new Vector3(3.2f, 1.2f, 0.08f), wallMat, false);
+
+            // 3 Status Screens
+            for (int i = -1; i <= 1; i++)
+            {
+                var s = Cube("Status_Monitor_" + (i + 1), t, new Vector3(i * 1.0f, 0f, -0.06f), new Vector3(0.85f, 0.55f, 0.04f), wallMat, false);
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = "Screen_Display_" + (i + 1);
+                Object.DestroyImmediate(q.GetComponent<Collider>());
+                q.transform.SetParent(s.transform, false);
+                q.transform.localPosition = new Vector3(0f, 0f, -0.52f);
+                q.transform.localEulerAngles = new Vector3(0f, 180f, 0f);
+                q.transform.localScale = Vector3.one;
+                var sm = LoadMaterial(screenMat);
+                if (sm) q.GetComponent<MeshRenderer>().sharedMaterial = sm;
+            }
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  7.  ZONE E — DECOMPRESSION CHAMBER (world 0, 0, -12.5)
+        //  8. ROOM 5 — DECOMPRESSION CHAMBER (Zone E, world 0,0,-12.5)
         // ═══════════════════════════════════════════════════════════════
         static DecompressionChamber CreateDecompressionChamber(Transform root)
         {
@@ -1063,15 +1230,11 @@ namespace Sector7.EditorTools
             Cube("Chamber_Wall_South_DeadEnd", t, new Vector3(0,2f,-3.75f),  new Vector3(7f,4f,0.5f), wallMat);
             Cube("Chamber_Wall_North",         t, new Vector3(0,2f,3.75f),   new Vector3(7f,4f,0.5f), wallMat);
 
-            // West wall SPLIT around hatch opening: 1.4m wide × 2.2m tall at z=-1.2 local
-            // Top slab (above y=2.3): full width z[-3.5..3.5]
+            // West wall split around Emergency Hatch opening: 1.4m wide × 2.2m tall at z=-1.2 local
             Cube("Chamber_Wall_West_Top",   t, new Vector3(-3.75f,3.35f,0),    new Vector3(0.5f,1.3f,7f),  wallMat);
-            // North side piece (z=[0..3.5], beside hatch to north)
             Cube("Chamber_Wall_West_North", t, new Vector3(-3.75f,1.1f,1.75f), new Vector3(0.5f,2.2f,3.5f), wallMat);
-            // South side piece (z=[-3.5..-2.2])
             Cube("Chamber_Wall_West_South", t, new Vector3(-3.75f,1.1f,-2.85f),new Vector3(0.5f,2.2f,1.3f), wallMat);
 
-            // Visual demarcation trims & casing around Emergency Hatch opening (x=-3.5, z[-2.2..0], y[0..2.2])
             var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
             Cube("Hatch_Demarcation_South",    t, new Vector3(-3.48f, 1.1f, -2.18f), new Vector3(0.06f, 2.2f, 0.12f), hazardMat, false);
             Cube("Hatch_Demarcation_North",    t, new Vector3(-3.48f, 1.1f, -0.05f), new Vector3(0.06f, 2.2f, 0.12f), hazardMat, false);
@@ -1081,8 +1244,7 @@ namespace Sector7.EditorTools
             Cube("Hatch_Frame_Casing_North",   t, new Vector3(-3.51f, 1.1f,  0.02f), new Vector3(0.12f, 2.3f, 0.1f),  wallMat,   false);
             Cube("Hatch_Frame_Casing_Top",     t, new Vector3(-3.51f, 2.28f, -1.12f), new Vector3(0.12f, 0.12f, 2.4f),  wallMat,   false);
 
-            // Chamber seal door — high above chamber initially, falls when activated
-            // localPos=(0, 1.9, 3.25) per coordinator; starts off-screen high
+            // Chamber seal door — falls shut when purge activates
             var sealDoor = Cube("Chamber_Seal_Door", t,
                                 new Vector3(0,5.5f,3.2f), new Vector3(4f,3.8f,0.3f));
 
@@ -1098,7 +1260,7 @@ namespace Sector7.EditorTools
             var warnLights = new Light[]
             {
                 AddPointLight(t, new Vector3(-2,3,-1), Color.red, 0f, 5f, "PurgeWarn_L"),
-                AddPointLight(t, new Vector3(2,3,-1),  Color.red, 0f, 5f, "PurgeWarn_R")
+                AddPointLight(t, new Vector3( 2,3,-1), Color.red, 0f, 5f, "PurgeWarn_R")
             };
 
             // VFX
@@ -1115,12 +1277,12 @@ namespace Sector7.EditorTools
             csShape.shapeType = ParticleSystemShapeType.Box;
             csShape.scale     = new Vector3(5f,0.1f,5f);
 
-            // Hinge pivot for hatch (at wall edge x=-3.5, z=-1.2 local to chamber)
+            // Hinge pivot for hatch
             var hingePivot = new GameObject("Hinge_Pivot");
             hingePivot.transform.SetParent(t, false);
             hingePivot.transform.localPosition = new Vector3(-3.5f,0.75f,-1.2f);
 
-            // Emergency Maintenance Hatch (child of Hinge_Pivot)
+            // Emergency Maintenance Hatch
             var hatchGo = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_EmergencyHatch.obj", PrimitiveType.Cube,
                 "Emergency_Maintenance_Hatch",
@@ -1128,15 +1290,15 @@ namespace Sector7.EditorTools
                 new Vector3(0.24f,1.20f,0.20f),
                 "Assets/Materials/Mat_Hazard_Stripes.mat", true);
 
-            // Faulty lock light on hatch
             var faultyLtGo = new GameObject("Faulty_Lock_Light");
             faultyLtGo.transform.SetParent(hatchGo.transform, false);
             faultyLtGo.transform.localPosition = new Vector3(0,0.3f,0.15f);
             var faultyLt = faultyLtGo.AddComponent<Light>();
             faultyLt.type = LightType.Point; faultyLt.color = new Color(1f,0.5f,0f);
             faultyLt.intensity = 0.5f; faultyLt.range = 1f;
+            faultyLt.shadows = LightShadows.Soft;
 
-            // Escape corridor — attached to chamber group, runs west
+            // Maintenance Escape Corridor
             var corrGrp = new GameObject("Maintenance_Escape_Corridor");
             corrGrp.transform.SetParent(t, false);
             corrGrp.transform.localPosition = new Vector3(-6.5f,0f,-1.2f);
@@ -1154,10 +1316,9 @@ namespace Sector7.EditorTools
             var escLt = escLtGo.AddComponent<Light>();
             escLt.type = LightType.Point; escLt.color = new Color(0,1f,0.8f);
             escLt.intensity = 2f; escLt.range = 8f;
+            escLt.shadows = LightShadows.Soft;
 
             // Final escape trigger
-            // world coords: chamber at (0,0,-12.5), corridor at (-6.5,0,-13.7), trigger at (-2.5,1,0 local)
-            // → world (-9,1,-13.7) ≈ (-9f,1f,-12.5f) using chamber-relative z
             var escTrigGo = new GameObject("Final_Escape_Trigger");
             escTrigGo.transform.SetParent(ct, false);
             escTrigGo.transform.localPosition = new Vector3(-2.5f,1f,0f);
@@ -1165,20 +1326,17 @@ namespace Sector7.EditorTools
             estCol.size = new Vector3(1.5f,2f,2f); estCol.isTrigger = true;
             escTrigGo.AddComponent<EscapeTrigger>();
 
-            // Dust burst VFX near hatch
             var dustPS = MakeParticles(hatchGo.transform, "Dust_Burst_VFX",
                                        new Vector3(0,0,0.15f),
                                        new Color(0.9f,0.85f,0.7f,0.7f), 0f);
             var dm = dustPS.main;
             dm.loop = false; dm.playOnAwake = false; dm.startSpeed = 3f;
 
-            // Audio
             var purgeAlarmSrc = MakeAudioSource(grp.gameObject,
                 LoadAudioClip("Assets/Audio/Purge_Klaxon.wav"), true);
             var hatchSrc = MakeAudioSource(hatchGo,
                 LoadAudioClip("Assets/Audio/Hatch_Burst.wav"));
 
-            // DecompressionChamber component
             var decomp = trigGo.AddComponent<DecompressionChamber>();
             var sealClosedLocalPos = new Vector3(0f,1.9f,3.25f);
             decomp.SetupReferences(
@@ -1192,11 +1350,10 @@ namespace Sector7.EditorTools
                 LoadAudioClip("Assets/Audio/Purge_Klaxon.wav"),
                 LoadAudioClip("Assets/Audio/Alarm_Siren.wav"));
 
-            // EmergencyHatch component
             var emergHatch = hatchGo.AddComponent<EmergencyHatch>();
             emergHatch.SetupReferences(
                 hingePivot.transform,
-                new Vector3(0f,-110f,0f),   // yaw rotation opens hatch
+                new Vector3(0f,-110f,0f),
                 faultyLt,
                 hatchGo.GetComponent<MeshRenderer>(),
                 escLt,
@@ -1208,7 +1365,7 @@ namespace Sector7.EditorTools
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  8.  PLAYER RIG
+        //  9. PLAYER RIG (Spawns inside Room 1 - Security Command Hub)
         // ═══════════════════════════════════════════════════════════════
         static FirstPersonController CreatePlayerRig(Transform root)
         {
@@ -1217,7 +1374,9 @@ namespace Sector7.EditorTools
 
             var playerGo = new GameObject("Player_FirstPersonRig");
             playerGo.transform.SetParent(root, false);
-            playerGo.transform.localPosition = new Vector3(0f,1.1f,-5f);
+            // Spawn inside Room 1 - Security Command Hub facing Door 1 & workstation desk
+            playerGo.transform.localPosition = new Vector3(5.5f, 1.1f, -4.5f);
+            playerGo.transform.localEulerAngles = new Vector3(0f, -45f, 0f);
 
             var cc = playerGo.AddComponent<CharacterController>();
             cc.height    = 1.8f; cc.radius = 0.3f;
@@ -1228,12 +1387,10 @@ namespace Sector7.EditorTools
             playerGo.AddComponent<PhysicsGrabber>();
             playerGo.AddComponent<VRInteractionBridge>();
 
-            // Camera pivot
             var pivotGo = new GameObject("Camera_Pivot");
             pivotGo.transform.SetParent(playerGo.transform, false);
             pivotGo.transform.localPosition = new Vector3(0,1.65f,0);
 
-            // Camera
             var camGo = new GameObject("PlayerCamera");
             camGo.transform.SetParent(pivotGo.transform, false);
             var cam = camGo.AddComponent<Camera>();
@@ -1246,7 +1403,7 @@ namespace Sector7.EditorTools
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  9.  TENSION SYSTEM
+        //  10. TENSION SYSTEM
         // ═══════════════════════════════════════════════════════════════
         static TensionSystem CreateTensionSystem(Transform root)
         {
@@ -1268,9 +1425,8 @@ namespace Sector7.EditorTools
         }
 
         // ═══════════════════════════════════════════════════════════════
-        //  ENVIRONMENTAL MECHANICAL DETAILING
+        //  11. MECHANICAL WALL CONDUITS & JUNCTION BOXES
         // ═══════════════════════════════════════════════════════════════
-
         static void CreateWallConduitsAndJunctionBoxes(Transform root)
         {
             var grp = new GameObject("Mechanical_Wall_Conduits");
@@ -1283,16 +1439,16 @@ namespace Sector7.EditorTools
             var ledRed    = "Assets/Materials/Mat_LED_Red.mat";
             var ledGreen  = "Assets/Materials/Mat_LED_Green.mat";
 
-            // ── 1. West Wall System (Zone B Power Station Grid) ───────────────
-            Cube("JunctionBox_West_Master", t, new Vector3(-7.82f, 2.2f, -3.0f), new Vector3(0.18f, 0.50f, 0.52f), panelMat, false);
-            Cube("JunctionBox_West_Bezel",  t, new Vector3(-7.72f, 2.2f, -3.0f), new Vector3(0.02f, 0.44f, 0.46f), wallMat,  false);
-            Cube("JunctionBox_West_Breaker",t, new Vector3(-7.70f, 2.15f, -2.88f), new Vector3(0.04f, 0.12f, 0.03f), hazardMat, false);
+            // ── West Wall System (Room 2 Power Substation Grid) ───────
+            Cube("JunctionBox_West_Master", t, new Vector3(-8.42f, 2.2f, -3.0f), new Vector3(0.18f, 0.50f, 0.52f), panelMat, false);
+            Cube("JunctionBox_West_Bezel",  t, new Vector3(-8.32f, 2.2f, -3.0f), new Vector3(0.02f, 0.44f, 0.46f), wallMat,  false);
+            Cube("JunctionBox_West_Breaker",t, new Vector3(-8.30f, 2.15f, -2.88f), new Vector3(0.04f, 0.12f, 0.03f), hazardMat, false);
 
             var ledW1 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             ledW1.name = "JunctionBox_West_LED_Green";
             Object.DestroyImmediate(ledW1.GetComponent<Collider>());
             ledW1.transform.SetParent(t, false);
-            ledW1.transform.localPosition = new Vector3(-7.70f, 2.34f, -3.14f);
+            ledW1.transform.localPosition = new Vector3(-8.30f, 2.34f, -3.14f);
             ledW1.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
             var mG = LoadMaterial(ledGreen);
             if (mG) ledW1.GetComponent<MeshRenderer>().sharedMaterial = mG;
@@ -1301,39 +1457,28 @@ namespace Sector7.EditorTools
             ledW2.name = "JunctionBox_West_LED_Red";
             Object.DestroyImmediate(ledW2.GetComponent<Collider>());
             ledW2.transform.SetParent(t, false);
-            ledW2.transform.localPosition = new Vector3(-7.70f, 2.22f, -3.14f);
+            ledW2.transform.localPosition = new Vector3(-8.30f, 2.22f, -3.14f);
             ledW2.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
             var mR = LoadMaterial(ledRed);
             if (mR) ledW2.GetComponent<MeshRenderer>().sharedMaterial = mR;
 
-            Pipe("Conduit_West_Riser_1", t, new Vector3(-7.86f, 3.9f, -3.12f), new Vector3(-7.86f, 2.45f, -3.12f), 0.06f, wallMat, false);
-            Pipe("Conduit_West_Riser_2", t, new Vector3(-7.86f, 3.9f, -2.88f), new Vector3(-7.86f, 2.45f, -2.88f), 0.06f, wallMat, false);
-            PipeFlange("Conduit_West_Flange_Top1", t, new Vector3(-7.86f, 3.7f, -3.12f), Vector3.up, 0.06f, wallMat);
-            PipeFlange("Conduit_West_Flange_Top2", t, new Vector3(-7.86f, 3.7f, -2.88f), Vector3.up, 0.06f, wallMat);
+            Pipe("Conduit_West_Riser_1", t, new Vector3(-8.46f, 3.8f, -3.12f), new Vector3(-8.46f, 2.45f, -3.12f), 0.06f, wallMat, false);
+            Pipe("Conduit_West_Riser_2", t, new Vector3(-8.46f, 3.8f, -2.88f), new Vector3(-8.46f, 2.45f, -2.88f), 0.06f, wallMat, false);
+            PipeFlange("Conduit_West_Flange_Top1", t, new Vector3(-8.46f, 3.6f, -3.12f), Vector3.up, 0.06f, wallMat);
+            PipeFlange("Conduit_West_Flange_Top2", t, new Vector3(-8.46f, 3.6f, -2.88f), Vector3.up, 0.06f, wallMat);
 
-            Pipe("Conduit_West_FloorDrop", t, new Vector3(-7.86f, 1.95f, -3.0f), new Vector3(-7.86f, 0.05f, -3.0f), 0.08f, wallMat, false);
-            Cube("Conduit_West_FloorCollar", t, new Vector3(-7.86f, 0.03f, -3.0f), new Vector3(0.16f, 0.06f, 0.16f), wallMat, false);
+            Pipe("Conduit_West_FloorDrop", t, new Vector3(-8.46f, 1.95f, -3.0f), new Vector3(-8.46f, 0.05f, -3.0f), 0.08f, wallMat, false);
+            Cube("Conduit_West_FloorCollar", t, new Vector3(-8.46f, 0.03f, -3.0f), new Vector3(0.16f, 0.06f, 0.16f), wallMat, false);
 
-            Pipe("Conduit_West_H_Upper_A", t, new Vector3(-7.86f, 2.8f, -7.5f), new Vector3(-7.86f, 2.8f, -4.0f), 0.07f, wallMat, false);
-            Pipe("Conduit_West_H_Upper_B", t, new Vector3(-7.86f, 2.8f, -4.0f), new Vector3(-7.86f, 2.8f,  4.0f), 0.07f, wallMat, false);
-            Pipe("Conduit_West_H_Upper_C", t, new Vector3(-7.86f, 2.8f,  4.0f), new Vector3(-7.86f, 2.8f,  7.5f), 0.07f, wallMat, false);
-
-            Pipe("Conduit_West_H_Lower_A", t, new Vector3(-7.86f, 1.5f, -4.0f), new Vector3(-7.86f, 1.5f, -3.26f), 0.06f, wallMat, false);
-            Pipe("Conduit_West_H_Lower_B", t, new Vector3(-7.86f, 1.5f, -2.74f), new Vector3(-7.86f, 1.5f,  0.5f), 0.06f, wallMat, false);
-
-            float[] westClampZs = { -6.0f, -4.0f, -1.5f, 1.5f, 4.0f, 6.0f };
-            for (int i = 0; i < westClampZs.Length; i++)
-                Cube("ConduitClamp_West_U_" + i, t, new Vector3(-7.94f, 2.8f, westClampZs[i]), new Vector3(0.08f, 0.12f, 0.08f), wallMat, false);
-
-            // ── 2. East Wall System (Zone D Security Station Grid) ────────────
-            Cube("JunctionBox_East_Master", t, new Vector3(7.82f, 1.9f, -2.5f), new Vector3(0.18f, 0.44f, 0.40f), panelMat, false);
-            Cube("JunctionBox_East_Bezel",  t, new Vector3(7.72f, 1.9f, -2.5f), new Vector3(0.02f, 0.38f, 0.34f), wallMat,  false);
+            // ── East Wall System (Room 1 Security Station Grid) ───────
+            Cube("JunctionBox_East_Master", t, new Vector3(8.42f, 1.9f, -2.5f), new Vector3(0.18f, 0.44f, 0.40f), panelMat, false);
+            Cube("JunctionBox_East_Bezel",  t, new Vector3(8.32f, 1.9f, -2.5f), new Vector3(0.02f, 0.38f, 0.34f), wallMat,  false);
 
             var ledE1 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             ledE1.name = "JunctionBox_East_LED_Green";
             Object.DestroyImmediate(ledE1.GetComponent<Collider>());
             ledE1.transform.SetParent(t, false);
-            ledE1.transform.localPosition = new Vector3(7.70f, 2.02f, -2.42f);
+            ledE1.transform.localPosition = new Vector3(8.30f, 2.02f, -2.42f);
             ledE1.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
             if (mG) ledE1.GetComponent<MeshRenderer>().sharedMaterial = mG;
 
@@ -1341,54 +1486,15 @@ namespace Sector7.EditorTools
             ledE2.name = "JunctionBox_East_LED_Red";
             Object.DestroyImmediate(ledE2.GetComponent<Collider>());
             ledE2.transform.SetParent(t, false);
-            ledE2.transform.localPosition = new Vector3(7.70f, 2.02f, -2.58f);
+            ledE2.transform.localPosition = new Vector3(8.30f, 2.02f, -2.58f);
             ledE2.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
             if (mR) ledE2.GetComponent<MeshRenderer>().sharedMaterial = mR;
 
-            Pipe("Conduit_East_Riser", t, new Vector3(7.86f, 3.9f, -2.5f), new Vector3(7.86f, 2.12f, -2.5f), 0.06f, wallMat, false);
-            PipeFlange("Conduit_East_Flange_Top", t, new Vector3(7.86f, 3.7f, -2.5f), Vector3.up, 0.06f, wallMat);
-
-            Pipe("Conduit_East_DeskDrop", t, new Vector3(7.86f, 1.68f, -2.5f), new Vector3(7.86f, 0.85f, -2.5f), 0.06f, wallMat, false);
-            PipeJoint("Conduit_East_DeskElbow", t, new Vector3(7.86f, 0.85f, -2.5f), 0.06f, wallMat);
-            Pipe("Conduit_East_DeskFeed", t, new Vector3(7.86f, 0.85f, -2.5f), new Vector3(6.65f, 0.85f, -2.5f), 0.055f, wallMat, false);
-
-            Pipe("Conduit_East_H_Upper_A", t, new Vector3(7.86f, 2.7f, -7.5f), new Vector3(7.86f, 2.7f, -4.0f), 0.06f, wallMat, false);
-            Pipe("Conduit_East_H_Upper_B", t, new Vector3(7.86f, 2.7f, -4.0f), new Vector3(7.86f, 2.7f,  4.0f), 0.06f, wallMat, false);
-            Pipe("Conduit_East_H_Upper_C", t, new Vector3(7.86f, 2.7f,  4.0f), new Vector3(7.86f, 2.7f,  7.5f), 0.06f, wallMat, false);
-
-            float[] eastClampZs = { -5.5f, -4.0f, -0.5f, 2.0f, 4.0f, 5.5f };
-            for (int i = 0; i < eastClampZs.Length; i++)
-                Cube("ConduitClamp_East_U_" + i, t, new Vector3(7.94f, 2.7f, eastClampZs[i]), new Vector3(0.08f, 0.12f, 0.08f), wallMat, false);
-
-            // ── 3. North Wall System (High-Voltage Inter-Tie Conduits) ────────
-            Cube("TransformerBox_North", t, new Vector3(0f, 3.3f, 7.80f), new Vector3(0.60f, 0.38f, 0.18f), wallMat, false);
-            Cube("TransformerBox_Stripe",t, new Vector3(0f, 3.3f, 7.70f), new Vector3(0.56f, 0.08f, 0.02f), hazardMat, false);
-
-            Cylinder("Transformer_Insulator_L", t, new Vector3(-0.16f, 3.55f, 7.80f), Vector3.zero, new Vector3(0.08f, 0.08f, 0.08f), wallMat, false);
-            Cylinder("Transformer_Insulator_R", t, new Vector3( 0.16f, 3.55f, 7.80f), Vector3.zero, new Vector3(0.08f, 0.08f, 0.08f), wallMat, false);
-
-            Pipe("Conduit_North_Bus_L", t, new Vector3(-7.5f, 3.3f, 7.86f), new Vector3(-0.30f, 3.3f, 7.86f), 0.08f, wallMat, false);
-            Pipe("Conduit_North_Bus_R", t, new Vector3( 0.30f, 3.3f, 7.86f), new Vector3( 7.5f, 3.3f, 7.86f), 0.08f, wallMat, false);
-
-            float[] northClampXs = { -6.0f, -4.0f, -2.0f, 2.0f, 4.0f, 6.0f };
-            for (int i = 0; i < northClampXs.Length; i++)
-                Cube("ConduitClamp_North_" + i, t, new Vector3(northClampXs[i], 3.3f, 7.94f), new Vector3(0.08f, 0.12f, 0.08f), wallMat, false);
-
-            // ── 4. South Wall System (Blast Door Interlock Conduits) ──────────
-            Cube("JunctionBox_Door_Left", t, new Vector3(-2.38f, 2.4f, -7.80f), new Vector3(0.16f, 0.24f, 0.14f), wallMat, false);
-            Pipe("Conduit_Door_Interlock_L", t, new Vector3(-4.0f, 2.4f, -7.86f), new Vector3(-2.46f, 2.4f, -7.86f), 0.055f, wallMat, false);
-
-            Cube("JunctionBox_Door_Right", t, new Vector3(2.38f, 2.4f, -7.80f), new Vector3(0.18f, 0.30f, 0.14f), panelMat, false);
-            Pipe("Conduit_Door_Interlock_R", t, new Vector3(4.0f, 2.4f, -7.86f), new Vector3(2.47f, 2.4f, -7.86f), 0.055f, wallMat, false);
-            Pipe("Conduit_Door_BoltFeeder", t, new Vector3(2.38f, 3.2f, -7.80f), new Vector3(2.38f, 0.8f, -7.80f), 0.05f, wallMat, false);
-
-            var ledD = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ledD.name = "JunctionBox_Door_LED";
-            Object.DestroyImmediate(ledD.GetComponent<Collider>());
-            ledD.transform.SetParent(t, false);
-            ledD.transform.localPosition = new Vector3(2.38f, 2.50f, -7.72f);
-            ledD.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
-            if (mG) ledD.GetComponent<MeshRenderer>().sharedMaterial = mG;
+            Pipe("Conduit_East_Riser", t, new Vector3(8.46f, 3.8f, -2.5f), new Vector3(8.46f, 2.12f, -2.5f), 0.06f, wallMat, false);
+            PipeFlange("Conduit_East_Flange_Top", t, new Vector3(8.46f, 3.6f, -2.5f), Vector3.up, 0.06f, wallMat);
+            Pipe("Conduit_East_DeskDrop", t, new Vector3(8.46f, 1.68f, -2.5f), new Vector3(8.46f, 0.85f, -2.5f), 0.06f, wallMat, false);
+            PipeJoint("Conduit_East_DeskElbow", t, new Vector3(8.46f, 0.85f, -2.5f), 0.06f, wallMat);
+            Pipe("Conduit_East_DeskFeed", t, new Vector3(8.46f, 0.85f, -2.5f), new Vector3(6.65f, 0.85f, -2.5f), 0.055f, wallMat, false);
         }
 
         static void CreateGeneratorFloorPowerCables(Transform root)
@@ -1502,7 +1608,6 @@ namespace Sector7.EditorTools
             PipeFlange("Cryo_Header_Flange_2", t, new Vector3(1.7f, 3.5f, 2.0f), Vector3.right, 0.16f, wallMat);
 
             PipeJoint("Cryo_Elbow_Top", t, new Vector3(2.5f, 3.5f, 2.0f), 0.16f, wallMat);
-
             Pipe("Cryo_Feeder_To_Valve", t, new Vector3(2.5f, 3.5f, 2.0f), new Vector3(2.5f, 3.5f, 2.25f), 0.16f, wallMat, false);
 
             Cube("Cryo_Valve_Body", t, new Vector3(2.5f, 3.5f, 2.15f), new Vector3(0.24f, 0.24f, 0.24f), wallMat, false);
@@ -1512,7 +1617,6 @@ namespace Sector7.EditorTools
             Cube("Cryo_Valve_Spoke_2",     t, new Vector3(2.5f, 3.74f, 2.15f), new Vector3(0.04f, 0.03f, 0.30f), wallMat, false);
 
             PipeJoint("Cryo_Elbow_Drop", t, new Vector3(2.5f, 3.5f, 2.25f), 0.16f, wallMat);
-
             Pipe("Cryo_Drop_Upper", t, new Vector3(2.5f, 3.5f, 2.25f), new Vector3(2.5f, 2.75f, 2.25f), 0.13f, wallMat, false);
             PipeFlange("Cryo_Drop_Flange_Top", t, new Vector3(2.5f, 3.15f, 2.25f), Vector3.up, 0.13f, wallMat);
 
@@ -1544,7 +1648,7 @@ namespace Sector7.EditorTools
             var cautionMat = "Assets/Materials/Mat_BlastDoor_Caution.mat";
             var ledGreen   = "Assets/Materials/Mat_LED_Green.mat";
 
-            // ── 1. Diagnostic Datapad / Technician Tablet ─────────────────────
+            // 1. Diagnostic Datapad / Technician Tablet
             var padGo = Cube("Diagnostic_Datapad_Chassis", zoneD, new Vector3(0.35f, 1.015f, 0.24f), new Vector3(0.20f, 0.012f, 0.28f), wallMat, false);
             padGo.transform.localEulerAngles = new Vector3(0f, -12f, 0f);
 
@@ -1570,14 +1674,13 @@ namespace Sector7.EditorTools
             var penGo = Cylinder("Datapad_Stylus", zoneD, new Vector3(0.48f, 1.015f, 0.24f), new Vector3(90f, 0f, 0f), new Vector3(0.01f, 0.07f, 0.01f), wallMat, false);
             penGo.transform.localEulerAngles = new Vector3(0f, -12f, 90f);
 
-            // ── 2. Technician Incident Clipboard & Maintenance Sheets ─────────
+            // 2. Technician Incident Clipboard & Maintenance Sheets
             var clipGo = Cube("Technician_Clipboard", zoneD, new Vector3(0.36f, 1.015f, -0.26f), new Vector3(0.22f, 0.012f, 0.30f), wallMat, false);
             clipGo.transform.localEulerAngles = new Vector3(0f, 8f, 0f);
-
             Cube("Clipboard_Paper", clipGo.transform, new Vector3(0f, 0.52f, -0.02f), new Vector3(0.90f, 0.10f, 0.90f), cautionMat, false);
             Cube("Clipboard_Clamp", clipGo.transform, new Vector3(0f, 0.60f, 0.42f),  new Vector3(0.45f, 0.30f, 0.12f), panelMat, false);
 
-            // ── 3. Heavy-Duty Optical Alignment Scanner Tool ──────────────────
+            // 3. Heavy-Duty Optical Alignment Scanner Tool
             var scnGo = Cube("Optical_Scanner_Tool", zoneD, new Vector3(0.18f, 1.025f, 0.44f), new Vector3(0.08f, 0.045f, 0.16f), panelMat, false);
             scnGo.transform.localEulerAngles = new Vector3(0f, 15f, 0f);
             Cube("Scanner_Rubber_Grip", scnGo.transform, new Vector3(0f, 0f, -0.25f), new Vector3(1.08f, 1.08f, 0.45f), wallMat, false);
@@ -1593,7 +1696,7 @@ namespace Sector7.EditorTools
 
             Cylinder("Scanner_Probe_Tip", scnGo.transform, new Vector3(0f, 0f, 0.55f), new Vector3(90f, 0f, 0f), new Vector3(0.3f, 0.15f, 0.3f), wallMat, false);
 
-            // ── 4. Precision Hex Calibration Wrench ───────────────────────────
+            // 4. Precision Hex Calibration Wrench
             var wrGo = new GameObject("Hex_Calibration_Wrench");
             wrGo.transform.SetParent(zoneD, false);
             wrGo.transform.localPosition    = new Vector3(0.16f, 1.012f, 0.26f);
@@ -1601,18 +1704,17 @@ namespace Sector7.EditorTools
             Cylinder("Wrench_Shaft", wrGo.transform, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.012f, 0.06f, 0.012f), wallMat, false);
             Cylinder("Wrench_Handle", wrGo.transform, new Vector3(-0.055f, 0f, 0.02f), new Vector3(90f, 0f, 0f), new Vector3(0.012f, 0.025f, 0.012f), hazardMat, false);
 
-            // ── 5. Pressurized Optical Cleaner Canister ───────────────────────
+            // 5. Pressurized Optical Cleaner Canister
             Cylinder("Lens_Cleaner_Canister", zoneD, new Vector3(0.48f, 1.08f, -0.44f), Vector3.zero, new Vector3(0.07f, 0.08f, 0.07f), wallMat, false);
             Cylinder("Cleaner_Hazard_Band",   zoneD, new Vector3(0.48f, 1.08f, -0.44f), Vector3.zero, new Vector3(0.072f, 0.035f, 0.072f), hazardMat, false);
             Cylinder("Cleaner_Nozzle_Cap",    zoneD, new Vector3(0.48f, 1.17f, -0.44f), Vector3.zero, new Vector3(0.025f, 0.015f, 0.025f), panelMat, false);
 
-            // ── 6. Under-Desk Sub-Chassis PC Station & Cable Loom ─────────────
+            // 6. Under-Desk Sub-Chassis PC Station & Cable Loom
             Cube("UnderDesk_PC_Tower", zoneD, new Vector3(-0.35f, 0.28f, 0.05f), new Vector3(0.24f, 0.54f, 0.46f), wallMat, false);
             Cube("UnderDesk_PC_Front", zoneD, new Vector3(-0.35f, 0.28f, 0.285f), new Vector3(0.22f, 0.50f, 0.02f), panelMat, false);
-
             Pipe("Data_Cable_Loom", zoneD, new Vector3(-0.35f, 0.55f, 0.05f), new Vector3(-0.10f, 0.95f, 0.12f), 0.05f, wallMat, false);
 
-            // ── 7. Desk Gooseneck Task Lamp ───────────────────────────────────
+            // 7. Desk Gooseneck Task Lamp
             Cube("TaskLamp_Clamp", zoneD, new Vector3(0.55f, 1.03f, -0.38f), new Vector3(0.06f, 0.06f, 0.06f), wallMat, false);
             Pipe("TaskLamp_Stem_1", zoneD, new Vector3(0.55f, 1.06f, -0.38f), new Vector3(0.55f, 1.25f, -0.35f), 0.02f, wallMat, false);
             Pipe("TaskLamp_Stem_2", zoneD, new Vector3(0.55f, 1.25f, -0.35f), new Vector3(0.52f, 1.30f, -0.28f), 0.02f, wallMat, false);
@@ -1626,8 +1728,19 @@ namespace Sector7.EditorTools
             var lampLt = lampLtGo.AddComponent<Light>();
             lampLt.type      = LightType.Point;
             lampLt.color     = new Color(1.0f, 0.92f, 0.75f);
-            lampLt.intensity = 0.35f;
-            lampLt.range     = 1.8f;
+            lampLt.intensity = 0.45f;
+            lampLt.range     = 2.2f;
+            lampLt.shadows   = LightShadows.Soft;
+
+            // 8. Storage Lockers along the wall in Room 1
+            for (int i = 0; i < 2; i++)
+            {
+                CreateAssetModelOrPrimitive(
+                    "Assets/Models/Model_StorageLocker.obj", PrimitiveType.Cube,
+                    "StorageLocker_" + i, zoneD,
+                    new Vector3(1.3f, 1.05f, (i == 0 ? 1.8f : -1.8f)),
+                    new Vector3(0f, 90f, 0f), new Vector3(0.8f, 2.1f, 0.6f), null, true);
+            }
         }
 
         static void CreateWalkwayCableRampsAndFloorDemarcations(Transform root)
@@ -1639,7 +1752,7 @@ namespace Sector7.EditorTools
             var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
             var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
 
-            // ── 1. Walkway Cable Ramp Protector Bridges ───────────────────────
+            // Walkway Cable Ramp Protector Bridges
             var bridge1 = new GameObject("Walkway_CableRamp_Bridge_01");
             bridge1.transform.SetParent(t, false);
             bridge1.transform.localPosition    = new Vector3(-2.80f, 0.025f, -1.40f);
@@ -1666,12 +1779,10 @@ namespace Sector7.EditorTools
             Cube("Ramp2_Approach_Left",  bridge2.transform, new Vector3(-0.20f, -0.008f, 0f), new Vector3(0.14f, 0.020f, 1.10f), wallMat, false);
             Cube("Ramp2_Departure_Right",bridge2.transform, new Vector3( 0.20f, -0.008f, 0f), new Vector3(0.14f, 0.020f, 1.10f), wallMat, false);
 
-            // ── 2. Warning Floor Demarcations (Safety Striping Zones) ─────────
+            // Warning Floor Demarcations (Safety Striping Zones)
             Cube("Demarc_ZoneB_North", t, new Vector3(-6.35f, 0.006f, -1.75f), new Vector3(2.50f, 0.002f, 0.12f), hazardMat, false);
             Cube("Demarc_ZoneB_South", t, new Vector3(-6.35f, 0.006f, -4.25f), new Vector3(2.50f, 0.002f, 0.12f), hazardMat, false);
             Cube("Demarc_ZoneB_East",  t, new Vector3(-5.10f, 0.006f, -3.00f), new Vector3(0.12f, 0.002f, 2.62f), hazardMat, false);
-            Cube("Demarc_ZoneB_Corner_N", t, new Vector3(-5.10f, 0.007f, -1.75f), new Vector3(0.24f, 0.002f, 0.24f), hazardMat, false);
-            Cube("Demarc_ZoneB_Corner_S", t, new Vector3(-5.10f, 0.007f, -4.25f), new Vector3(0.24f, 0.002f, 0.24f), hazardMat, false);
 
             Cube("Demarc_ZoneC_LaserLeg1", t, new Vector3(-5.50f, 0.006f, 4.35f), new Vector3(0.14f, 0.002f, 3.70f), hazardMat, false);
             Cube("Demarc_ZoneC_LaserLeg2", t, new Vector3(-1.50f, 0.006f, 6.20f), new Vector3(8.00f, 0.002f, 0.14f), hazardMat, false);
@@ -1686,11 +1797,6 @@ namespace Sector7.EditorTools
             Cube("Demarc_Core_East",  t, new Vector3(1.60f, 0.006f, 0f), new Vector3(0.12f, 0.002f, 3.20f), hazardMat, false);
             Cube("Demarc_Core_West_N",t, new Vector3(-1.60f, 0.006f, 0.90f), new Vector3(0.12f, 0.002f, 1.40f), hazardMat, false);
             Cube("Demarc_Core_West_S",t, new Vector3(-1.60f, 0.006f, -0.90f), new Vector3(0.12f, 0.002f, 1.40f), hazardMat, false);
-
-            Cube("Demarc_Core_Corner_NE", t, new Vector3( 1.60f, 0.007f,  1.60f), new Vector3(0.28f, 0.002f, 0.28f), hazardMat, false);
-            Cube("Demarc_Core_Corner_NW", t, new Vector3(-1.60f, 0.007f,  1.60f), new Vector3(0.28f, 0.002f, 0.28f), hazardMat, false);
-            Cube("Demarc_Core_Corner_SE", t, new Vector3( 1.60f, 0.007f, -1.60f), new Vector3(0.28f, 0.002f, 0.28f), hazardMat, false);
-            Cube("Demarc_Core_Corner_SW", t, new Vector3(-1.60f, 0.007f, -1.60f), new Vector3(0.28f, 0.002f, 0.28f), hazardMat, false);
 
             Cube("Demarc_ZoneD_North", t, new Vector3(5.30f, 0.006f, -1.65f), new Vector3(1.40f, 0.002f, 0.10f), hazardMat, false);
             Cube("Demarc_ZoneD_South", t, new Vector3(5.30f, 0.006f, -3.35f), new Vector3(1.40f, 0.002f, 0.10f), hazardMat, false);

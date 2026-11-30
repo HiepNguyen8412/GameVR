@@ -117,6 +117,9 @@ namespace Sector7.EditorTools
             // 10i. Soft Volumetric Light Cones (God Rays) for Spotlights
             CreateVolumetricLightCones(root.transform);
 
+            // 10j. Facility Industrial Caution Placards & Warning Stripes Dressing
+            CreateFacilityCautionPlacardsAndStripes(root.transform);
+
             // 11. Player Rig (Spawns inside Room 1 - Security Command Hub)
             s_playerController = CreatePlayerRig(root.transform);
 
@@ -868,6 +871,10 @@ namespace Sector7.EditorTools
             var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
             var panelMat  = "Assets/Materials/Mat_BlastDoor_Caution.mat";
             var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var chromeMat = "Assets/Materials/Mat_Chrome_PBR.mat";
+            var powderMat = "Assets/Materials/Mat_PowderCoat_Black.mat";
+            var brassMat  = "Assets/Materials/Mat_Brass_PBR.mat";
+            var dialMat   = "Assets/Materials/Mat_GaugeDial_PBR.mat";
             var ledRed    = LoadMaterial("Assets/Materials/Mat_LED_Red.mat");
             var ledGreen  = LoadMaterial("Assets/Materials/Mat_LED_Green.mat");
 
@@ -876,8 +883,23 @@ namespace Sector7.EditorTools
             Cube("Door_Frame_Right", t, new Vector3( 1.05f, 1.15f, 0f), new Vector3(0.3f, 2.3f, 0.4f), wallMat, true);
             Cube("Door_Frame_Top",   t, new Vector3( 0.0f,  2.45f, 0f), new Vector3(2.4f, 0.3f, 0.4f), wallMat, true);
 
-            // Hazard stripe floor threshold plate
+            // Hazard stripe floor threshold plate & frame hazard striping
             Cube("Door_Threshold_Plate", t, new Vector3(0f, 0.015f, 0f), new Vector3(1.8f, 0.02f, 0.45f), hazardMat, false);
+            Cube("Door_Hazard_Trim_Left",  t, new Vector3(-0.92f, 1.15f, 0.21f), new Vector3(0.06f, 2.25f, 0.015f), hazardMat, false);
+            Cube("Door_Hazard_Trim_Right", t, new Vector3( 0.92f, 1.15f, 0.21f), new Vector3(0.06f, 2.25f, 0.015f), hazardMat, false);
+            Cube("Door_Hazard_Trim_Top",   t, new Vector3( 0.0f,  2.31f, 0.21f), new Vector3(1.78f, 0.06f, 0.015f), hazardMat, false);
+
+            // ── Pneumatic Actuator Cylinder & Polished Chrome Piston Rods ──
+            Cylinder("Bulkhead_Pneumatic_Barrel", t, new Vector3(0f, 2.58f, 0.14f), new Vector3(0f, 0f, 90f), new Vector3(0.09f, 0.50f, 0.09f), powderMat, false);
+            Cylinder("Bulkhead_Chrome_Rod_Left",  t, new Vector3(-0.60f, 2.58f, 0.14f), new Vector3(0f, 0f, 90f), new Vector3(0.045f, 0.32f, 0.045f), chromeMat, false);
+            Cylinder("Bulkhead_Chrome_Rod_Right", t, new Vector3( 0.60f, 2.58f, 0.14f), new Vector3(0f, 0f, 90f), new Vector3(0.045f, 0.32f, 0.045f), chromeMat, false);
+            Cylinder("Bulkhead_Mount_Bracket_Left",  t, new Vector3(-0.95f, 2.58f, 0.14f), Vector3.zero, new Vector3(0.08f, 0.10f, 0.08f), brassMat, false);
+            Cylinder("Bulkhead_Mount_Bracket_Right", t, new Vector3( 0.95f, 2.58f, 0.14f), Vector3.zero, new Vector3(0.08f, 0.10f, 0.08f), brassMat, false);
+
+            // ── Hydraulic / Pneumatic Pressure Gauge Dial ─────────────
+            Cube("Bulkhead_Gauge_Backplate", t, new Vector3(-1.08f, 1.80f, 0.21f), new Vector3(0.16f, 0.16f, 0.02f), powderMat, false);
+            Cylinder("Bulkhead_Hydraulic_GaugeDial", t, new Vector3(-1.08f, 1.80f, 0.225f), new Vector3(90f, 0f, 0f), new Vector3(0.14f, 0.02f, 0.14f), dialMat, false);
+            Cylinder("Bulkhead_Gauge_ChromeBezel",   t, new Vector3(-1.08f, 1.80f, 0.22f),  new Vector3(90f, 0f, 0f), new Vector3(0.155f, 0.015f, 0.155f), chromeMat, false);
 
             // ── 2 Sliding Door Panels (0.95m wide each, sliding left & right) ─
             var leftPanel = Cube("Door_Panel_Left", t, new Vector3(-0.45f, 1.15f, 0f), new Vector3(0.95f, 2.2f, 0.12f), panelMat, true);
@@ -965,6 +987,9 @@ namespace Sector7.EditorTools
             var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
             var hazardMat       = "Assets/Materials/Mat_Hazard_Stripes.mat";
             var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+            var powderMat       = "Assets/Materials/Mat_PowderCoat_Black.mat";
+            var brassMat        = "Assets/Materials/Mat_Brass_PBR.mat";
+            var dialMat         = "Assets/Materials/Mat_GaugeDial_PBR.mat";
             var chromeMat       = LoadMaterial("Assets/Materials/Mat_Chrome_PBR.mat");
 
             // Frame (opening 5m wide × 4m tall, x=[-2.5..+2.5])
@@ -972,11 +997,26 @@ namespace Sector7.EditorTools
             Cube("Door_Frame_Right", t, new Vector3( 2.3f,2f,0), new Vector3(0.3f,4f,0.4f), wallMat, false);
             Cube("Door_Frame_Top",   t, new Vector3(0,3.85f,0),  new Vector3(4.9f,0.3f,0.4f), wallMat, false);
 
-            // Demarcation trims around frame
+            // Demarcation trims & yellow hazard striping around frame
             Cube("BlastDoor_Demarcation_Left",  t, new Vector3(-2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardYellowMat, false);
             Cube("BlastDoor_Demarcation_Right", t, new Vector3( 2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardYellowMat, false);
             Cube("BlastDoor_Demarcation_Top",   t, new Vector3(0f, 4.02f, 0.05f), new Vector3(5.08f, 0.12f, 0.45f), hazardYellowMat, false);
             Cube("BlastDoor_Threshold_Caution", t, new Vector3(0f, 0.01f, 0.35f), new Vector3(5f, 0.02f, 0.5f), hazardYellowMat, false);
+            Cube("BlastDoor_Hazard_Stripe_Left",  t, new Vector3(-2.35f, 2.0f, -0.05f), new Vector3(0.10f, 3.8f, 0.02f), hazardMat, false);
+            Cube("BlastDoor_Hazard_Stripe_Right", t, new Vector3( 2.35f, 2.0f, -0.05f), new Vector3(0.10f, 3.8f, 0.02f), hazardMat, false);
+            Cube("BlastDoor_Hazard_Stripe_Top",   t, new Vector3(0f, 3.92f, -0.05f),   new Vector3(4.8f, 0.10f, 0.02f), hazardMat, false);
+
+            // ── Heavy Overhead Hydraulic Actuators & Chrome Piston Rods ──
+            Cylinder("BlastDoor_Actuator_Barrel_Left",  t, new Vector3(-1.40f, 4.15f, 0.22f), new Vector3(0, 0, 90f), new Vector3(0.18f, 0.80f, 0.18f), powderMat, false);
+            Cylinder("BlastDoor_Actuator_Rod_Left",     t, new Vector3(-0.50f, 4.15f, 0.22f), new Vector3(0, 0, 90f), new Vector3(0.09f, 0.45f, 0.09f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cylinder("BlastDoor_Actuator_Barrel_Right", t, new Vector3( 1.40f, 4.15f, 0.22f), new Vector3(0, 0, 90f), new Vector3(0.18f, 0.80f, 0.18f), powderMat, false);
+            Cylinder("BlastDoor_Actuator_Rod_Right",    t, new Vector3( 0.50f, 4.15f, 0.22f), new Vector3(0, 0, 90f), new Vector3(0.09f, 0.45f, 0.09f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+
+            // ── Dual Hydraulic Manifold Gauge Dials with Chrome Bezels ──
+            Cylinder("BlastDoor_Hydraulic_GaugeDial_L", t, new Vector3(-2.45f, 3.20f, -0.15f), new Vector3(90f, 0, 0), new Vector3(0.20f, 0.03f, 0.20f), dialMat, false);
+            Cylinder("BlastDoor_GaugeBezel_L",          t, new Vector3(-2.45f, 3.20f, -0.14f), new Vector3(90f, 0, 0), new Vector3(0.22f, 0.02f, 0.22f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cylinder("BlastDoor_Hydraulic_GaugeDial_R", t, new Vector3( 2.45f, 3.20f, -0.15f), new Vector3(90f, 0, 0), new Vector3(0.20f, 0.03f, 0.20f), dialMat, false);
+            Cylinder("BlastDoor_GaugeBezel_R",          t, new Vector3( 2.45f, 3.20f, -0.14f), new Vector3(90f, 0, 0), new Vector3(0.22f, 0.02f, 0.22f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
 
             // Left & Right Door Panels
             var leftPanel = CreateAssetModelOrPrimitive(
@@ -989,7 +1029,7 @@ namespace Sector7.EditorTools
                 t, new Vector3(1.0f,1.8f,0f), new Vector3(0,180f,0), Vector3.one,
                 "Assets/Materials/Mat_BlastDoor_Caution.mat", true);
 
-            // 3 Hydraulic Bolts + LEDs
+            // 3 Hydraulic Bolts + LEDs + Cylinder Body Sleeves
             var ledRed   = LoadMaterial("Assets/Materials/Mat_LED_Red.mat");
             var ledGreen = LoadMaterial("Assets/Materials/Mat_LED_Green.mat");
             var bolts    = new BlastDoorController.BoltMechanism[3];
@@ -997,6 +1037,10 @@ namespace Sector7.EditorTools
             for (int i = 0; i < 3; i++)
             {
                 float yOff = 0.8f + i * 0.9f;
+
+                // Hydraulic cylinder body housing & brass bushing
+                Cylinder("Hydraulic_Cylinder_Body_" + (i + 1), t, new Vector3(2.35f, yOff, -0.1f), new Vector3(0, 0, 90f), new Vector3(0.14f, 0.18f, 0.14f), powderMat, false);
+                Cylinder("Hydraulic_Brass_Bushing_" + (i + 1), t, new Vector3(2.24f, yOff, -0.1f), new Vector3(0, 0, 90f), new Vector3(0.11f, 0.025f, 0.11f), brassMat, false);
 
                 var bGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 bGo.name = "Hydraulic_Bolt_" + (i + 1);
@@ -1077,6 +1121,22 @@ namespace Sector7.EditorTools
             var cellMat = LoadMaterial("Assets/Materials/Mat_PowerCell_Core.mat");
             pc.SetupVisuals(cellMr, cellMat);
 
+            // ── Power Cell Multi-Material Dressing (Tactile Industrial Realism) ──
+            // 1. Dual brass contact terminals and prongs
+            Cylinder("Cell_Brass_Contact_Top",    cellGo.transform, new Vector3(0f,  0.25f, 0f), Vector3.zero, new Vector3(0.08f, 0.02f, 0.08f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cylinder("Cell_Brass_Contact_Bottom", cellGo.transform, new Vector3(0f, -0.25f, 0f), Vector3.zero, new Vector3(0.08f, 0.02f, 0.08f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cylinder("Cell_Brass_Prong_1",        cellGo.transform, new Vector3( 0.04f, -0.27f, 0f), Vector3.zero, new Vector3(0.02f, 0.03f, 0.02f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cylinder("Cell_Brass_Prong_2",        cellGo.transform, new Vector3(-0.04f, -0.27f, 0f), Vector3.zero, new Vector3(0.02f, 0.03f, 0.02f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+
+            // 2. Vertical LED charge pips
+            for (int p = 0; p < 3; p++)
+            {
+                Cube($"Cell_ChargePip_{p}", cellGo.transform, new Vector3(0f, -0.08f + p * 0.08f, 0.13f), new Vector3(0.025f, 0.025f, 0.015f), "Assets/Materials/Mat_LED_Green.mat", false);
+            }
+
+            // 3. Ergonomic ribbed rubber grip collar
+            Cylinder("Cell_Rubber_Grip", cellGo.transform, Vector3.zero, Vector3.zero, new Vector3(0.28f, 0.12f, 0.28f), "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+
             // Battery socket
             var sockGo = new GameObject("Battery_Socket");
             sockGo.transform.SetParent(t, false);
@@ -1086,6 +1146,29 @@ namespace Sector7.EditorTools
 
             var snapPt = new GameObject("Socket_SnapPoint");
             snapPt.transform.SetParent(sockGo.transform, false);
+
+            // ── Battery Socket Multi-Material Dressing ────────────────────
+            // 1. Clamping latches on socket aperture with chrome pivot pins
+            Cube("Socket_Latch_Left",    sockGo.transform, new Vector3(-0.18f, 0f, 0.08f), new Vector3(0.04f, 0.24f, 0.12f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+            Cylinder("Socket_LatchPin_Left",  sockGo.transform, new Vector3(-0.18f, 0.10f, 0.08f), new Vector3(0, 0, 90f), new Vector3(0.025f, 0.035f, 0.025f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cube("Socket_Latch_Right",   sockGo.transform, new Vector3( 0.18f, 0f, 0.08f), new Vector3(0.04f, 0.24f, 0.12f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+            Cylinder("Socket_LatchPin_Right", sockGo.transform, new Vector3( 0.18f, 0.10f, 0.08f), new Vector3(0, 0, 90f), new Vector3(0.025f, 0.035f, 0.025f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+
+            // 2. Dual brass contact terminals inside receptacle
+            Cylinder("Socket_Brass_Contact_1", sockGo.transform, new Vector3( 0.04f, 0f, -0.06f), new Vector3(90f, 0, 0), new Vector3(0.03f, 0.04f, 0.03f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cylinder("Socket_Brass_Contact_2", sockGo.transform, new Vector3(-0.04f, 0f, -0.06f), new Vector3(90f, 0, 0), new Vector3(0.03f, 0.04f, 0.03f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+
+            // 3. LED charge indicator pips on socket housing
+            for (int p = 0; p < 3; p++)
+            {
+                Cube($"Socket_ChargePip_{p}", sockGo.transform, new Vector3(0.14f, -0.08f + p * 0.08f, 0.06f), new Vector3(0.018f, 0.03f, 0.015f), "Assets/Materials/Mat_LED_Green.mat", false);
+            }
+
+            // 4. Thick flexible conduit connecting socket to generator
+            Pipe("Socket_FlexConduit_1", t, new Vector3(0.6f, 1.05f, -0.06f), new Vector3(0.55f, 0.65f, -0.04f), 0.065f, "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+            Pipe("Socket_FlexConduit_2", t, new Vector3(0.55f, 0.65f, -0.04f), new Vector3(0.35f, 0.35f, 0.02f), 0.065f, "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+            Cylinder("Conduit_Collar_Socket",    t, new Vector3(0.6f, 1.05f, -0.06f), Vector3.zero, new Vector3(0.085f, 0.03f, 0.085f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cylinder("Conduit_Collar_Generator", t, new Vector3(0.35f, 0.35f, 0.02f),  Vector3.zero, new Vector3(0.085f, 0.03f, 0.085f), "Assets/Materials/Mat_Brass_PBR.mat", false);
 
             // Socket LED
             var sockLed = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -1167,6 +1250,38 @@ namespace Sector7.EditorTools
             var esMain = emSparks.main; esMain.loop = false; esMain.playOnAwake = false;
 
             var emSrc = MakeAudioSource(emGo, LoadAudioClip("Assets/Audio/Laser_Hum.wav"), true);
+
+            // ── Laser Emitter Multi-Material Dressing (PBR Precision Optics) ──
+            // 1. Brass micrometer elevation and azimuth screws
+            var emScrewTop = Cylinder("Emitter_MicrometerScrew_Top", emGo.transform, new Vector3(0f, 0.36f, -0.15f), Vector3.zero, new Vector3(0.06f, 0.08f, 0.06f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            emScrewTop.layer = 2;
+            var emScrewSide = Cylinder("Emitter_MicrometerScrew_Side", emGo.transform, new Vector3(0.28f, 0f, -0.15f), new Vector3(0f, 0f, 90f), new Vector3(0.06f, 0.08f, 0.06f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            emScrewSide.layer = 2;
+
+            // 2. Polished Chrome aperture rim and focus collar rings
+            var emApRing = Cylinder("Emitter_Chrome_ApertureRing", emGo.transform, new Vector3(0f, 0f, 0.52f), new Vector3(90f, 0f, 0f), new Vector3(0.26f, 0.03f, 0.26f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            emApRing.layer = 2;
+            var emFocusCollar = Cylinder("Emitter_Chrome_FocusCollar", emGo.transform, new Vector3(0f, 0f, 0.35f), new Vector3(90f, 0f, 0f), new Vector3(0.28f, 0.04f, 0.28f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            emFocusCollar.layer = 2;
+
+            // 3. Angle indicator gauge dial with chrome bezel
+            var emDial = Cylinder("Emitter_Angle_GaugeDial", emGo.transform, new Vector3(-0.27f, 0.08f, 0.05f), new Vector3(0f, 0f, 90f), new Vector3(0.14f, 0.02f, 0.14f), "Assets/Materials/Mat_GaugeDial_PBR.mat", false);
+            emDial.layer = 2;
+            var emDialBezel = Cylinder("Emitter_Dial_Bezel", emGo.transform, new Vector3(-0.26f, 0.08f, 0.05f), new Vector3(0f, 0f, 90f), new Vector3(0.16f, 0.015f, 0.16f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            emDialBezel.layer = 2;
+
+            // 4. Industrial rubber vibration dampening feet
+            Vector3[] emFootOffsets = {
+                new Vector3(-0.22f, -0.32f, -0.35f),
+                new Vector3( 0.22f, -0.32f, -0.35f),
+                new Vector3(-0.22f, -0.32f,  0.35f),
+                new Vector3( 0.22f, -0.32f,  0.35f)
+            };
+            for (int f = 0; f < emFootOffsets.Length; f++)
+            {
+                var foot = Cylinder($"Emitter_RubberFoot_{f + 1}", emGo.transform, emFootOffsets[f], Vector3.zero, new Vector3(0.08f, 0.04f, 0.08f), "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+                foot.layer = 2;
+            }
 
             var laserEmitter = emGo.AddComponent<LaserEmitter>();
             laserEmitter.SetupReferences(laserBeamMat, emSparks, nozzleLt, emSrc);
@@ -1267,6 +1382,36 @@ namespace Sector7.EditorTools
             var knobGo = Cylinder("Reflector_Adjustment_Knob", pedGo.transform, new Vector3(0f, 0.95f, -0.2f), new Vector3(90f, 0f, 0f), new Vector3(0.08f, 0.05f, 0.08f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
             knobGo.layer = 2; // Ignore Raycast
 
+            // ── Optical Reflector Multi-Material Dressing (PBR Precision Kinematic Mount) ──
+            // 1. Brass micrometer elevation screw on gimbal and yaw thumb screw on pedestal
+            var refScrewPitch = Cylinder("Reflector_Brass_Screw_Pitch", mirrorHead.transform, new Vector3(0.44f, 0f, -0.02f), new Vector3(0f, 0f, 90f), new Vector3(0.045f, 0.06f, 0.045f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            refScrewPitch.layer = 2;
+            var refScrewYaw = Cylinder("Reflector_Brass_Screw_Yaw", pedGo.transform, new Vector3(0f, 1.05f, 0.24f), new Vector3(90f, 0f, 0f), new Vector3(0.045f, 0.05f, 0.045f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            refScrewYaw.layer = 2;
+
+            // 2. Polished Chrome aperture gimbal ring and retaining rim
+            var refGimbalRing = Cylinder("Reflector_Chrome_GimbalRing", mirrorHead.transform, new Vector3(0f, 0f, -0.015f), new Vector3(90f, 0f, 0f), new Vector3(0.92f, 0.02f, 0.92f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            refGimbalRing.layer = 2;
+
+            // 3. Radial angle indicator dial on pedestal collar with chrome rim
+            var refAngleDial = Cylinder("Reflector_Angle_Dial", pedGo.transform, new Vector3(0f, 0.96f, 0f), Vector3.zero, new Vector3(0.48f, 0.02f, 0.48f), "Assets/Materials/Mat_GaugeDial_PBR.mat", false);
+            refAngleDial.layer = 2;
+            var refDialRim = Cylinder("Reflector_Angle_Dial_Rim", pedGo.transform, new Vector3(0f, 0.955f, 0f), Vector3.zero, new Vector3(0.52f, 0.025f, 0.52f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            refDialRim.layer = 2;
+
+            // 4. Heavy industrial rubber vibration isolation feet at 4 base corners
+            Vector3[] pedFootOffsets = {
+                new Vector3(-0.35f, 0.025f, -0.35f),
+                new Vector3( 0.35f, 0.025f, -0.35f),
+                new Vector3(-0.35f, 0.025f,  0.35f),
+                new Vector3( 0.35f, 0.025f,  0.35f)
+            };
+            for (int f = 0; f < pedFootOffsets.Length; f++)
+            {
+                var foot = Cylinder($"Reflector_RubberFoot_{f + 1}", pedGo.transform, pedFootOffsets[f], Vector3.zero, new Vector3(0.12f, 0.05f, 0.12f), "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+                foot.layer = 2;
+            }
+
             var mbc = surfGo.AddComponent<BoxCollider>();
             mbc.size   = Vector3.one;
             mbc.center = Vector3.zero;
@@ -1335,6 +1480,39 @@ namespace Sector7.EditorTools
 
             SetFieldSafe(termSrc, "clip2", LoadAudioClip("Assets/Audio/Access_Granted.wav"));
             SetFieldSafe(termSrc, "clip3", LoadAudioClip("Assets/Audio/Access_Denied.wav"));
+
+            // ── Security Workstation Multi-Material Dressing (Half-Life / Dead Space Realism) ──
+            // 1. Hooded bezel / anti-glare sun visor cowl projecting over CRT display
+            Cube("Terminal_Hood_Top",   termGo.transform, new Vector3(0f, 0.68f, -0.32f),  new Vector3(0.74f, 0.035f, 0.22f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            Cube("Terminal_Hood_Left",  termGo.transform, new Vector3(-0.36f, 0.46f, -0.30f), new Vector3(0.035f, 0.42f, 0.20f),  "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            Cube("Terminal_Hood_Right", termGo.transform, new Vector3( 0.36f, 0.46f, -0.30f), new Vector3(0.035f, 0.42f, 0.20f),  "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+
+            // 2. Mechanical keyboard with dual-tone keycaps (matte black alphas + hazard yellow / brass function keys)
+            var kbBase = Cube("Workstation_Keyboard_Base", t, new Vector3(0f, 1.01f, -0.25f), new Vector3(0.48f, 0.02f, 0.18f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            for (int row = 0; row < 3; row++)
+            {
+                for (int col = -5; col <= 3; col++)
+                {
+                    Cube($"Key_Alpha_{row}_{col}", kbBase.transform, new Vector3(col * 0.035f, 0.015f, -0.04f + row * 0.035f), new Vector3(0.028f, 0.015f, 0.028f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+                }
+            }
+            Cube("Key_Enter", kbBase.transform, new Vector3( 0.17f, 0.015f, -0.005f), new Vector3(0.05f, 0.016f, 0.032f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+            Cube("Key_Space", kbBase.transform, new Vector3(-0.03f, 0.015f, -0.075f), new Vector3(0.18f, 0.016f, 0.025f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cube("Key_Esc",   kbBase.transform, new Vector3(-0.20f, 0.015f,  0.065f), new Vector3(0.03f, 0.018f, 0.03f),   "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+
+            // 3. Illuminated keycard intake slot with precision brass guide rollers
+            Cube("Keycard_Intake_Housing", t, new Vector3(0.46f, 1.06f, 0.05f),   new Vector3(0.16f, 0.10f, 0.22f), "Assets/Materials/Mat_Generator_Panel.mat", false);
+            Cube("Keycard_Intake_Bezel",   t, new Vector3(0.46f, 1.06f, -0.058f), new Vector3(0.14f, 0.06f, 0.015f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            Cube("Keycard_Intake_Aperture",t, new Vector3(0.46f, 1.06f, -0.065f), new Vector3(0.10f, 0.012f, 0.008f), "Assets/Materials/Mat_LED_Green.mat", false);
+            Cylinder("Keycard_GuideRoller_Top",    t, new Vector3(0.46f, 1.078f, -0.055f), new Vector3(0, 0, 90f), new Vector3(0.015f, 0.045f, 0.015f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cylinder("Keycard_GuideRoller_Bottom", t, new Vector3(0.46f, 1.042f, -0.055f), new Vector3(0, 0, 90f), new Vector3(0.015f, 0.045f, 0.015f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+
+            // 4. Armored floor conduit with polished chrome clamp collars
+            Cube("Workstation_Conduit_FloorFlange", t, new Vector3(-0.30f, 0.02f, 0.35f), new Vector3(0.18f, 0.04f, 0.18f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            Pipe("Workstation_Armored_Conduit_V",    t, new Vector3(-0.30f, 0.04f, 0.35f), new Vector3(-0.30f, 0.70f, 0.25f), 0.065f, "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+            Pipe("Workstation_Armored_Conduit_Bend", t, new Vector3(-0.30f, 0.70f, 0.25f), new Vector3(-0.15f, 0.98f, 0.15f), 0.065f, "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+            Cylinder("Workstation_Conduit_Clamp_1",  t, new Vector3(-0.30f, 0.35f, 0.30f), Vector3.zero, new Vector3(0.085f, 0.025f, 0.085f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cylinder("Workstation_Conduit_Clamp_2",  t, new Vector3(-0.30f, 0.65f, 0.26f), Vector3.zero, new Vector3(0.085f, 0.025f, 0.085f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
 
             // Keycard on desk
             var kcGo = CreateAssetModelOrPrimitive(
@@ -2236,6 +2414,7 @@ namespace Sector7.EditorTools
             Pipe("Cable_HighVoltage_Striped", t, new Vector3(-8.2f, yTray + 0.03f, zTrunk - 0.04f), new Vector3(8.2f, yTray + 0.03f, zTrunk - 0.04f), 0.040f, hazardMat, false);
             Pipe("Cable_DataOptic_Cyan", t, new Vector3(-8.2f, yTray + 0.03f, zTrunk + 0.04f), new Vector3(8.2f, yTray + 0.03f, zTrunk + 0.04f), 0.035f, cyanMat, false);
             Pipe("Cable_Control_Orange", t, new Vector3(-8.2f, yTray + 0.03f, zTrunk + 0.12f), new Vector3(8.2f, yTray + 0.03f, zTrunk + 0.12f), 0.035f, orangeMat, false);
+            Pipe("Cable_Copper_Busbar",  t, new Vector3(-8.2f, yTray + 0.06f, zTrunk),         new Vector3(8.2f, yTray + 0.06f, zTrunk),         0.025f, "Assets/Materials/Mat_Copper_PBR.mat", false);
 
             // Room 1 Branch (North-South along x = 7.5f from z = -7.5f to z = -2.5f)
             Cube("CableTray_R1_Rail_E", t, new Vector3(7.5f + 0.22f, yTray, -5.0f), new Vector3(0.04f, 0.08f, 5.0f), wallMat, false);
@@ -2248,6 +2427,86 @@ namespace Sector7.EditorTools
             }
             Pipe("Cable_R1_Data_Cyan", t, new Vector3(7.5f - 0.05f, yTray + 0.03f, -7.5f), new Vector3(7.5f - 0.05f, yTray + 0.03f, -2.5f), 0.035f, cyanMat, false);
             Pipe("Cable_R1_Power_Black", t, new Vector3(7.5f + 0.05f, yTray + 0.03f, -7.5f), new Vector3(7.5f + 0.05f, yTray + 0.03f, -2.5f), 0.040f, rubberMat, false);
+
+            // Room 2 Branch (Power Substation, North-South along x = -7.5f from z = -7.5f to z = -2.5f)
+            Cube("CableTray_R2_Rail_E", t, new Vector3(-7.5f + 0.22f, yTray, -5.0f), new Vector3(0.04f, 0.08f, 5.0f), wallMat, false);
+            Cube("CableTray_R2_Rail_W", t, new Vector3(-7.5f - 0.22f, yTray, -5.0f), new Vector3(0.04f, 0.08f, 5.0f), wallMat, false);
+            for (float z = -7.3f; z <= -2.7f; z += 0.5f)
+            {
+                Cube("CableTray_R2_Rung_" + (int)(z * 10), t,
+                     new Vector3(-7.5f, yTray - 0.03f, z),
+                     new Vector3(0.40f, 0.02f, 0.04f), wallMat, false);
+            }
+            Pipe("Cable_R2_Power_Black", t, new Vector3(-7.5f - 0.05f, yTray + 0.03f, -7.5f), new Vector3(-7.5f - 0.05f, yTray + 0.03f, -2.5f), 0.045f, rubberMat, false);
+            Pipe("Cable_R2_HV_Hazard",   t, new Vector3(-7.5f + 0.05f, yTray + 0.03f, -7.5f), new Vector3(-7.5f + 0.05f, yTray + 0.03f, -2.5f), 0.040f, hazardMat, false);
+
+            // Room 3 Branch (Cryo Lab Feed, North-South along x = -5.0f from z = -4.5f to z = 1.0f)
+            Cube("CableTray_R3_Rail_E", t, new Vector3(-5.0f + 0.22f, yTray, -1.75f), new Vector3(0.04f, 0.08f, 5.5f), wallMat, false);
+            Cube("CableTray_R3_Rail_W", t, new Vector3(-5.0f - 0.22f, yTray, -1.75f), new Vector3(0.04f, 0.08f, 5.5f), wallMat, false);
+            for (float z = -4.2f; z <= 0.8f; z += 0.5f)
+            {
+                Cube("CableTray_R3_Rung_" + (int)(z * 10), t,
+                     new Vector3(-5.0f, yTray - 0.03f, z),
+                     new Vector3(0.40f, 0.02f, 0.04f), wallMat, false);
+            }
+            Pipe("Cable_R3_CryoFluid_Pipe", t, new Vector3(-5.0f - 0.05f, yTray + 0.04f, -4.5f), new Vector3(-5.0f - 0.05f, yTray + 0.04f, 1.0f), 0.050f, "Assets/Materials/Mat_FrostCryo_PBR.mat", false);
+            Pipe("Cable_R3_Laser_Copper",   t, new Vector3(-5.0f + 0.05f, yTray + 0.03f, -4.5f), new Vector3(-5.0f + 0.05f, yTray + 0.03f, 1.0f), 0.035f, "Assets/Materials/Mat_Copper_PBR.mat", false);
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  FACILITY CAUTION PLACARDS & WARNING STRIPES DRESSING
+        // ═══════════════════════════════════════════════════════════════
+        static void CreateFacilityCautionPlacardsAndStripes(Transform root)
+        {
+            var grp = new GameObject("Facility_Caution_Placards_And_Stripes");
+            grp.transform.SetParent(root, false);
+            var t = grp.transform;
+
+            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var yellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+
+            // 1. High-Visibility Caution Placards Across Key Doors and Stations
+            // Door 1 (Security Command Hub East doorway)
+            CreatePlacard(t, "Placard_Room1_Security", new Vector3(3.46f, 2.2f, -4.5f), new Vector3(0f, 90f, 0f),
+                          new Vector2(0.65f, 0.25f), "ZONE D: SECURITY COMMAND\nAUTHORIZED PERSONNEL ONLY", Color.black, hazardMat);
+
+            // Door 2 (Power Substation West doorway)
+            CreatePlacard(t, "Placard_Room2_Substation", new Vector3(-5.5f, 2.2f, 1.16f), Vector3.zero,
+                          new Vector2(0.65f, 0.25f), "ZONE B: POWER SUBSTATION\nDANGER: 480V ARC FLASH", Color.black, hazardMat);
+
+            // Door 3 (Cryo-Cooling Lab North doorway)
+            CreatePlacard(t, "Placard_Room3_CryoLab", new Vector3(0f, 2.2f, 1.16f), Vector3.zero,
+                          new Vector2(0.65f, 0.25f), "ZONE C: CRYO-OPTICS LAB\nCLASS 4 COHERENT LASER", Color.black, hazardMat);
+
+            // Laser Emitter Station (Room 3)
+            CreatePlacard(t, "Placard_Laser_Hazard", new Vector3(-6.2f, 2.2f, 2.5f), new Vector3(0f, 90f, 0f),
+                          new Vector2(0.70f, 0.28f), "WARNING: LASER RADIATION\nAVOID DIRECT EYE EXPOSURE", Color.black, hazardMat);
+
+            // Cryo Heat Exchanger Station (Room 3)
+            CreatePlacard(t, "Placard_Cryo_Hazard", new Vector3(3.4f, 2.0f, 2.6f), new Vector3(0f, -90f, 0f),
+                          new Vector2(0.65f, 0.25f), "CAUTION: CRYOGENIC FLUID\nFROSTBITE HAZARD - 77 K", Color.black, hazardMat);
+
+            // Quantum Core Containment (Room 4)
+            CreatePlacard(t, "Placard_Core_Containment", new Vector3(0f, 2.8f, 2.8f), new Vector3(0f, 180f, 0f),
+                          new Vector2(0.75f, 0.28f), "ZONE 4: QUANTUM CORE\nMAGNETIC CONTAINMENT FIELD", Color.black, hazardMat);
+
+            // Zone A Heavy Blast Door (Room 4 South Wall)
+            CreatePlacard(t, "Placard_BlastDoor_ZoneA", new Vector3(0f, 4.35f, -7.88f), Vector3.zero,
+                          new Vector2(0.85f, 0.25f), "ZONE A: BLAST LOCK SYSTEM\nPNEUMATIC/HYDRAULIC INTERLOCK", Color.black, hazardMat);
+
+            // Zone E Decompression Chamber (Room 5 Airlock)
+            CreatePlacard(t, "Placard_Airlock_ZoneE", new Vector3(0f, 2.5f, -9.18f), Vector3.zero,
+                          new Vector2(0.75f, 0.25f), "ZONE E: DECOMPRESSION AIRLOCK\nEMERGENCY EVACUATION HATCH", Color.black, hazardMat);
+
+            // 2. Additional Warning Safety Stripes (Safety Demarcation Envelopes)
+            // Power Substation generator approach warning stripe
+            Cube("Stripe_Substation_Approach", t, new Vector3(-6.5f, 0.008f, -1.2f), new Vector3(2.8f, 0.002f, 0.10f), yellowMat, false);
+            // Cryo lab optical array approach warning stripes
+            Cube("Stripe_Cryo_Safety_West", t, new Vector3(-6.0f, 0.008f, 4.4f), new Vector3(0.10f, 0.002f, 3.8f), yellowMat, false);
+            Cube("Stripe_Cryo_Safety_East", t, new Vector3( 3.0f, 0.008f, 4.4f), new Vector3(0.10f, 0.002f, 3.8f), yellowMat, false);
+            // Core containment perimeter safety border
+            Cube("Stripe_Core_Perimeter_N", t, new Vector3(0f, 0.008f,  2.2f), new Vector3(4.4f, 0.002f, 0.10f), yellowMat, false);
+            Cube("Stripe_Core_Perimeter_S", t, new Vector3(0f, 0.008f, -2.2f), new Vector3(4.4f, 0.002f, 0.10f), yellowMat, false);
         }
 
         // ═══════════════════════════════════════════════════════════════

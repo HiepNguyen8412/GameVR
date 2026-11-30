@@ -23,6 +23,9 @@ namespace Sector7.EditorTools
         {
             Directory.CreateDirectory(OutputDir);
 
+            // Re-generate the 5-room facility scene to incorporate latest level builder & prop upgrades
+            Sector7LevelBuilder.GeneratePrototypeRoom();
+
             Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             if (!scene.IsValid())
             {

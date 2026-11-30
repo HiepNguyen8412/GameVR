@@ -11,9 +11,9 @@ namespace Sector7.EditorTools
     /// <summary>
     /// Công cụ nướng (Bake) toàn bộ tài nguyên game trực tiếp trong Unity (Zero Dependencies / Built-in RP):
     /// 1. Âm thanh WAV: 13 hiệu ứng SFX chuẩn 16-bit PCM (22050 Hz, Mono).
-    /// 2. Họa tiết Textures: 9 file PNG + 9 file TGA (24-bit uncompressed Type-2 TGA đồng bộ pixel-for-pixel).
+    /// 2. Họa tiết Textures: 11 file PNG + 11 file TGA (24-bit uncompressed Type-2 TGA đồng bộ pixel-for-pixel).
     /// 3. Mô hình 3D OBJ: 22 model Sci-Fi đầy đủ v, vt [0..1], vn hướng ra ngoài, và mặt tam giác v/vt/vn.
-    /// 4. Vật liệu Materials: 14 Standard PBR / HDR Emissive Materials gắn sẵn Texture GUID hợp lệ.
+    /// 4. Vật liệu Materials: 22 Standard PBR / HDR Emissive Materials gắn sẵn Texture GUID hợp lệ.
     ///
     /// Menu: Sector 7 > Bake All Game Assets (Models, Audio, Textures, Materials)
     /// Ghi chú: Việc lắp ghép Prefabs và cảnh quay thuộc trách nhiệm của Sector7LevelBuilder.
@@ -33,7 +33,7 @@ namespace Sector7.EditorTools
             EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Generating 13 deterministic 16-bit PCM WAV files...", 0.2f);
             BakeAllAudio();
 
-            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Generating 22 procedural textures (11 PNG + 11 TGA with Normal Maps)...", 0.45f);
+            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Generating procedural textures (PNG + TGA with Normal Maps)...", 0.45f);
             BakeAllTextures();
             AssetDatabase.Refresh();
 
@@ -41,7 +41,7 @@ namespace Sector7.EditorTools
             BakeAllModels();
             AssetDatabase.Refresh();
 
-            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Configuring 14 Built-in Standard materials...", 0.9f);
+            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Configuring 22 Built-in Standard materials...", 0.9f);
             BakeAllMaterials();
 
             // Prefab assembly is intentionally handled by Sector7LevelBuilder.
@@ -49,7 +49,7 @@ namespace Sector7.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log("<color=green>[Sector 7] Baked all assets successfully: 13 WAV, 22 Textures (11 PNG + 11 TGA with Normal Maps), 22 OBJ, 14 Materials.</color>");
+            Debug.Log("<color=green>[Sector 7] Baked all assets successfully: 13 WAV, Textures (PNG + TGA with Normal Maps), 22 OBJ, 22 Materials.</color>");
         }
 
         private static void EnsureDirectories()
@@ -213,6 +213,7 @@ namespace Sector7.EditorTools
             BakeBiohazardSignTexture();
             BakeBlastDoorCautionTexture();
             BakeGeneratorPanelTexture();
+            BakeFrostCryoTexture();
 
             AssetDatabase.Refresh();
             ConfigureAllTextureImportSettings();
@@ -229,9 +230,11 @@ namespace Sector7.EditorTools
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Biohazard_Sign.png", isNormal: false, isTileable: false);
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_BlastDoor_Caution.png", isNormal: false, isTileable: false);
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Generator_Panel.png", isNormal: false, isTileable: false);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_FrostCryo.png", isNormal: false, isTileable: true);
 
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_SciFi_Floor_Normal.png", isNormal: true, isTileable: true);
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Metal_Wall_Normal.png", isNormal: true, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_FrostCryo_Normal.png", isNormal: true, isTileable: true);
         }
 
         private static void ConfigureTextureImporter(string assetPath, bool isNormal, bool isTileable)
@@ -889,6 +892,35 @@ namespace Sector7.EditorTools
             c.DrawText(664, 752, "CHARGED", 4, green, 4);
 
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Generator_Panel");
+        }
+
+        private static void BakeFrostCryoTexture()
+        {
+            const int w = 512, h = 512;
+            float[,] heights = new float[w, h];
+            TextureCanvas c = new TextureCanvas(w, h, new Color32(217, 235, 250, 255));
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float val = 0.0f;
+                    val += 0.35f * Mathf.Abs(Mathf.Sin(x * 0.08f) * Mathf.Cos(y * 0.08f));
+                    val += 0.25f * Mathf.Abs(Mathf.Sin(x * 0.16f + 1.2f) * Mathf.Sin(y * 0.16f + 0.8f));
+                    val += 0.15f * Mathf.Abs(Mathf.Sin((x + y) * 0.22f));
+                    val += 0.10f * Mathf.Abs(Mathf.Sin((x - y) * 0.31f));
+                    val += 0.08f * (Mathf.Sin(x * 0.65f) * Mathf.Cos(y * 0.65f));
+                    heights[x, y] = val;
+
+                    byte brightness = (byte)Mathf.Clamp(Mathf.RoundToInt(210f + val * 45f), 0, 255);
+                    c.SetPixelTopDown(x, y, new Color32(brightness, (byte)Mathf.Min(255, brightness + 5), 255, 255));
+                }
+            }
+
+            c.SavePngAndTga($"{TEXTURE_DIR}/Tex_FrostCryo");
+
+            TextureCanvas frostNorm = TextureCanvas.CreateNormalMapFromHeight(heights, w, h, 2.0f);
+            frostNorm.SavePngAndTga($"{TEXTURE_DIR}/Tex_FrostCryo_Normal");
         }
 
         // ==========================================
@@ -3105,7 +3137,7 @@ namespace Sector7.EditorTools
         }
 
         // ==========================================
-        // 4. BUILT-IN STANDARD PBR MATERIALS (14)
+        // 4. BUILT-IN STANDARD PBR MATERIALS (22)
         // ==========================================
         public static void BakeAllMaterials()
         {
@@ -3211,6 +3243,72 @@ namespace Sector7.EditorTools
                 SetMetallic(mat, 0.10f);
                 SetSmoothness(mat, 0.90f);
                 ConfigureEmission(mat, new Color(1.00f, 0.45f, 0.15f) * 4.5f);
+            });
+
+            // 8 Specialized Physically Accurate Industrial PBR Materials
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Copper_PBR.mat", standardShader, mat =>
+            {
+                ClearEmission(mat);
+                mat.color = new Color(0.95f, 0.64f, 0.54f);
+                SetMetallic(mat, 0.95f);
+                SetSmoothness(mat, 0.88f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Chrome_PBR.mat", standardShader, mat =>
+            {
+                ClearEmission(mat);
+                mat.color = new Color(0.95f, 0.95f, 0.95f);
+                SetMetallic(mat, 1.00f);
+                SetSmoothness(mat, 0.96f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Industrial_Rubber.mat", standardShader, mat =>
+            {
+                ClearEmission(mat);
+                mat.color = new Color(0.11f, 0.11f, 0.13f);
+                SetMetallic(mat, 0.00f);
+                SetSmoothness(mat, 0.18f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_PowderCoat_Black.mat", standardShader, mat =>
+            {
+                ClearEmission(mat);
+                mat.color = new Color(0.16f, 0.18f, 0.20f);
+                SetMetallic(mat, 0.35f);
+                SetSmoothness(mat, 0.45f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Brass_PBR.mat", standardShader, mat =>
+            {
+                ClearEmission(mat);
+                mat.color = new Color(0.88f, 0.74f, 0.38f);
+                SetMetallic(mat, 0.92f);
+                SetSmoothness(mat, 0.82f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Hazard_Yellow.mat", standardShader, mat =>
+            {
+                ClearEmission(mat);
+                mat.color = new Color(0.92f, 0.72f, 0.08f);
+                SetMetallic(mat, 0.25f);
+                SetSmoothness(mat, 0.60f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_GaugeDial_PBR.mat", standardShader, mat =>
+            {
+                mat.color = new Color(0.95f, 0.95f, 0.92f);
+                SetMetallic(mat, 0.10f);
+                SetSmoothness(mat, 0.85f);
+                ConfigureEmission(mat, new Color(0.90f, 0.90f, 0.85f) * 1.2f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_FrostCryo_PBR.mat", standardShader, mat =>
+            {
+                ClearEmission(mat);
+                mat.color = new Color(0.85f, 0.92f, 0.98f);
+                SetMetallic(mat, 0.10f);
+                SetSmoothness(mat, 0.25f);
+                ConfigureNormalMap(mat, $"{TEXTURE_DIR}/Tex_FrostCryo_Normal.png", new Vector2(4f, 4f), 1.0f);
             });
         }
 

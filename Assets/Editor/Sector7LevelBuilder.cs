@@ -111,6 +111,12 @@ namespace Sector7.EditorTools
             // 10g. Facility Atmospheric Spotlights & Volumetric Fill Lighting
             CreateAtmosphericSpotlightsAndLighting(root.transform);
 
+            // 10h. Contact Shadow Base Trims & Grounding Occlusion Pads
+            CreateContactShadowTrims(root.transform);
+
+            // 10i. Soft Volumetric Light Cones (God Rays) for Spotlights
+            CreateVolumetricLightCones(root.transform);
+
             // 11. Player Rig (Spawns inside Room 1 - Security Command Hub)
             s_playerController = CreatePlayerRig(root.transform);
 
@@ -439,6 +445,104 @@ namespace Sector7.EditorTools
             return go;
         }
 
+        static ReflectionProbe AddRoomReflectionProbe(Transform parent, string name, Vector3 pos, Vector3 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            var probe = go.AddComponent<ReflectionProbe>();
+            probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.OnAwake;
+            probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.boxProjection = true;
+            probe.size = size;
+            probe.center = Vector3.zero;
+            probe.intensity = 1.0f;
+            probe.clearFlags = UnityEngine.Rendering.ReflectionProbeClearFlags.Skybox;
+            return probe;
+        }
+
+        static GameObject CreateVolumetricLightCone(
+            Transform parent, string name, Vector3 pos, Vector3 euler,
+            Color lightColor, float range, float spotAngle, float intensity = 1.0f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition    = pos;
+            go.transform.localEulerAngles = euler;
+            go.layer = 2; // Ignore Raycast layer (does not block physics or laser)
+
+            int segments = 24;
+            float rTop = 0.06f;
+            float rBot = range * Mathf.Tan(spotAngle * 0.5f * Mathf.Deg2Rad);
+            float length = range;
+
+            var mesh = new Mesh();
+            mesh.name = name + "_Mesh";
+
+            var vertices = new List<Vector3>();
+            var colors = new List<Color>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+
+            for (int i = 0; i <= segments; i++)
+            {
+                float angle = (i % segments) * (360f / segments) * Mathf.Deg2Rad;
+                float cos = Mathf.Cos(angle);
+                float sin = Mathf.Sin(angle);
+
+                vertices.Add(new Vector3(cos * rTop, sin * rTop, 0.05f));
+                colors.Add(new Color(lightColor.r, lightColor.g, lightColor.b, 0.22f * intensity));
+                uvs.Add(new Vector2((float)i / segments, 0f));
+
+                vertices.Add(new Vector3(cos * rBot, sin * rBot, length));
+                colors.Add(new Color(lightColor.r, lightColor.g, lightColor.b, 0.0f));
+                uvs.Add(new Vector2((float)i / segments, 1f));
+            }
+
+            for (int i = 0; i < segments; i++)
+            {
+                int i0 = i * 2;
+                int i1 = i0 + 1;
+                int i2 = i0 + 2;
+                int i3 = i0 + 3;
+
+                triangles.Add(i0); triangles.Add(i1); triangles.Add(i2);
+                triangles.Add(i2); triangles.Add(i1); triangles.Add(i3);
+
+                triangles.Add(i2); triangles.Add(i1); triangles.Add(i0);
+                triangles.Add(i3); triangles.Add(i1); triangles.Add(i2);
+            }
+
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+
+            var mr = go.AddComponent<MeshRenderer>();
+            var mat = new Material(Shader.Find("Standard"));
+            mat.name = name + "_Mat";
+            mat.SetFloat("_Mode", 3f);
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            mat.SetInt("_ZWrite", 0);
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.DisableKeyword("_ALPHABLEND_ON");
+            mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.renderQueue = 3000;
+            mat.color = new Color(lightColor.r, lightColor.g, lightColor.b, 0.18f * intensity);
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", lightColor * (0.35f * intensity));
+            mr.sharedMaterial = mat;
+
+            return go;
+        }
+
         static AudioSource MakeAudioSource(GameObject go, AudioClip clip,
                                            bool loop = false, float vol = 1f)
         {
@@ -660,6 +764,15 @@ namespace Sector7.EditorTools
             }
             s_rotatingAlarmBeacons = beaconList.ToArray();
 
+            // ── G. REALTIME REFLECTION PROBES (PER-ROOM BOX PROJECTION) ─────────
+            var probeGrp = new GameObject("Facility_Reflection_Probes");
+            probeGrp.transform.SetParent(t, false);
+            AddRoomReflectionProbe(probeGrp.transform, "ReflectionProbe_Room1_Security",      new Vector3( 6.0f, 2.0f, -3.4f),  new Vector3(5.0f,  4.0f, 9.2f));
+            AddRoomReflectionProbe(probeGrp.transform, "ReflectionProbe_Room2_Power",         new Vector3(-6.0f, 2.0f, -3.4f),  new Vector3(5.0f,  4.0f, 9.2f));
+            AddRoomReflectionProbe(probeGrp.transform, "ReflectionProbe_Room3_Cooling",       new Vector3( 0.0f, 2.1f,  4.85f), new Vector3(17.0f, 4.2f, 7.3f));
+            AddRoomReflectionProbe(probeGrp.transform, "ReflectionProbe_Room4_Reactor",       new Vector3( 0.0f, 2.8f, -3.4f),  new Vector3(7.0f,  5.6f, 9.2f));
+            AddRoomReflectionProbe(probeGrp.transform, "ReflectionProbe_Room5_Decompression", new Vector3( 0.0f, 2.0f, -12.5f), new Vector3(7.0f,  4.0f, 7.0f));
+
             // Shared particle systems
             s_smokeLeakPS    = MakeParticles(t, "SmokeLeakParticles",
                                               new Vector3(0, 0.5f, 0),
@@ -849,8 +962,10 @@ namespace Sector7.EditorTools
             grp.transform.localPosition = new Vector3(0,0,-8f);
             var t = grp.transform;
 
-            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
+            var hazardMat       = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+            var chromeMat       = LoadMaterial("Assets/Materials/Mat_Chrome_PBR.mat");
 
             // Frame (opening 5m wide × 4m tall, x=[-2.5..+2.5])
             Cube("Door_Frame_Left",  t, new Vector3(-2.3f,2f,0), new Vector3(0.3f,4f,0.4f), wallMat, false);
@@ -858,10 +973,10 @@ namespace Sector7.EditorTools
             Cube("Door_Frame_Top",   t, new Vector3(0,3.85f,0),  new Vector3(4.9f,0.3f,0.4f), wallMat, false);
 
             // Demarcation trims around frame
-            Cube("BlastDoor_Demarcation_Left",  t, new Vector3(-2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardMat, false);
-            Cube("BlastDoor_Demarcation_Right", t, new Vector3( 2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardMat, false);
-            Cube("BlastDoor_Demarcation_Top",   t, new Vector3(0f, 4.02f, 0.05f), new Vector3(5.08f, 0.12f, 0.45f), hazardMat, false);
-            Cube("BlastDoor_Threshold_Caution", t, new Vector3(0f, 0.01f, 0.35f), new Vector3(5f, 0.02f, 0.5f), hazardMat, false);
+            Cube("BlastDoor_Demarcation_Left",  t, new Vector3(-2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardYellowMat, false);
+            Cube("BlastDoor_Demarcation_Right", t, new Vector3( 2.48f, 2f, 0.05f), new Vector3(0.12f, 4f, 0.45f), hazardYellowMat, false);
+            Cube("BlastDoor_Demarcation_Top",   t, new Vector3(0f, 4.02f, 0.05f), new Vector3(5.08f, 0.12f, 0.45f), hazardYellowMat, false);
+            Cube("BlastDoor_Threshold_Caution", t, new Vector3(0f, 0.01f, 0.35f), new Vector3(5f, 0.02f, 0.5f), hazardYellowMat, false);
 
             // Left & Right Door Panels
             var leftPanel = CreateAssetModelOrPrimitive(
@@ -890,6 +1005,7 @@ namespace Sector7.EditorTools
                 bGo.transform.localPosition    = new Vector3(2.1f, yOff, -0.1f);
                 bGo.transform.localEulerAngles = new Vector3(0,0,90f);
                 bGo.transform.localScale       = new Vector3(0.08f,0.35f,0.08f);
+                if (chromeMat) bGo.GetComponent<MeshRenderer>().sharedMaterial = chromeMat;
 
                 var led = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 led.name = "Bolt_LED_" + (i + 1);
@@ -1145,6 +1261,12 @@ namespace Sector7.EditorTools
             surfGo.transform.localScale       = new Vector3(0.8f,0.8f,0.05f);
             if (mirrorMat) surfGo.GetComponent<MeshRenderer>().sharedMaterial = mirrorMat;
 
+            // Polished chrome mirror frame bezel and micrometer adjustment knob
+            var frameGo = Cube("Mirror_Chrome_Frame", mirrorHead.transform, new Vector3(0f, 0f, -0.015f), new Vector3(0.86f, 0.86f, 0.03f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            frameGo.layer = 2; // Ignore Raycast
+            var knobGo = Cylinder("Reflector_Adjustment_Knob", pedGo.transform, new Vector3(0f, 0.95f, -0.2f), new Vector3(90f, 0f, 0f), new Vector3(0.08f, 0.05f, 0.08f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            knobGo.layer = 2; // Ignore Raycast
+
             var mbc = surfGo.AddComponent<BoxCollider>();
             mbc.size   = Vector3.one;
             mbc.center = Vector3.zero;
@@ -1298,7 +1420,7 @@ namespace Sector7.EditorTools
             Cube("Chamber_Wall_West_North", t, new Vector3(-3.75f,1.1f,1.75f), new Vector3(0.5f,2.2f,3.5f), wallMat);
             Cube("Chamber_Wall_West_South", t, new Vector3(-3.75f,1.1f,-2.85f),new Vector3(0.5f,2.2f,1.3f), wallMat);
 
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
             Cube("Hatch_Demarcation_South",    t, new Vector3(-3.48f, 1.1f, -2.18f), new Vector3(0.06f, 2.2f, 0.12f), hazardMat, false);
             Cube("Hatch_Demarcation_North",    t, new Vector3(-3.48f, 1.1f, -0.05f), new Vector3(0.06f, 2.2f, 0.12f), hazardMat, false);
             Cube("Hatch_Demarcation_Top",      t, new Vector3(-3.48f, 2.22f, -1.12f), new Vector3(0.06f, 0.12f, 2.25f), hazardMat, false);
@@ -1499,6 +1621,7 @@ namespace Sector7.EditorTools
             var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
             var panelMat  = "Assets/Materials/Mat_Generator_Panel.mat";
             var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var copperMat = "Assets/Materials/Mat_Copper_PBR.mat";
             var ledRed    = "Assets/Materials/Mat_LED_Red.mat";
             var ledGreen  = "Assets/Materials/Mat_LED_Green.mat";
 
@@ -1525,12 +1648,12 @@ namespace Sector7.EditorTools
             var mR = LoadMaterial(ledRed);
             if (mR) ledW2.GetComponent<MeshRenderer>().sharedMaterial = mR;
 
-            Pipe("Conduit_West_Riser_1", t, new Vector3(-8.46f, 3.8f, -3.12f), new Vector3(-8.46f, 2.45f, -3.12f), 0.06f, wallMat, false);
-            Pipe("Conduit_West_Riser_2", t, new Vector3(-8.46f, 3.8f, -2.88f), new Vector3(-8.46f, 2.45f, -2.88f), 0.06f, wallMat, false);
-            PipeFlange("Conduit_West_Flange_Top1", t, new Vector3(-8.46f, 3.6f, -3.12f), Vector3.up, 0.06f, wallMat);
-            PipeFlange("Conduit_West_Flange_Top2", t, new Vector3(-8.46f, 3.6f, -2.88f), Vector3.up, 0.06f, wallMat);
+            Pipe("Conduit_West_Riser_1", t, new Vector3(-8.46f, 3.8f, -3.12f), new Vector3(-8.46f, 2.45f, -3.12f), 0.06f, copperMat, false);
+            Pipe("Conduit_West_Riser_2", t, new Vector3(-8.46f, 3.8f, -2.88f), new Vector3(-8.46f, 2.45f, -2.88f), 0.06f, copperMat, false);
+            PipeFlange("Conduit_West_Flange_Top1", t, new Vector3(-8.46f, 3.6f, -3.12f), Vector3.up, 0.06f, copperMat);
+            PipeFlange("Conduit_West_Flange_Top2", t, new Vector3(-8.46f, 3.6f, -2.88f), Vector3.up, 0.06f, copperMat);
 
-            Pipe("Conduit_West_FloorDrop", t, new Vector3(-8.46f, 1.95f, -3.0f), new Vector3(-8.46f, 0.05f, -3.0f), 0.08f, wallMat, false);
+            Pipe("Conduit_West_FloorDrop", t, new Vector3(-8.46f, 1.95f, -3.0f), new Vector3(-8.46f, 0.05f, -3.0f), 0.08f, copperMat, false);
             Cube("Conduit_West_FloorCollar", t, new Vector3(-8.46f, 0.03f, -3.0f), new Vector3(0.16f, 0.06f, 0.16f), wallMat, false);
 
             // ── East Wall System (Room 1 Security Station Grid) ───────
@@ -1553,11 +1676,11 @@ namespace Sector7.EditorTools
             ledE2.transform.localScale    = new Vector3(0.035f, 0.035f, 0.035f);
             if (mR) ledE2.GetComponent<MeshRenderer>().sharedMaterial = mR;
 
-            Pipe("Conduit_East_Riser", t, new Vector3(8.46f, 3.8f, -2.5f), new Vector3(8.46f, 2.12f, -2.5f), 0.06f, wallMat, false);
-            PipeFlange("Conduit_East_Flange_Top", t, new Vector3(8.46f, 3.6f, -2.5f), Vector3.up, 0.06f, wallMat);
-            Pipe("Conduit_East_DeskDrop", t, new Vector3(8.46f, 1.68f, -2.5f), new Vector3(8.46f, 0.85f, -2.5f), 0.06f, wallMat, false);
-            PipeJoint("Conduit_East_DeskElbow", t, new Vector3(8.46f, 0.85f, -2.5f), 0.06f, wallMat);
-            Pipe("Conduit_East_DeskFeed", t, new Vector3(8.46f, 0.85f, -2.5f), new Vector3(6.65f, 0.85f, -2.5f), 0.055f, wallMat, false);
+            Pipe("Conduit_East_Riser", t, new Vector3(8.46f, 3.8f, -2.5f), new Vector3(8.46f, 2.12f, -2.5f), 0.06f, copperMat, false);
+            PipeFlange("Conduit_East_Flange_Top", t, new Vector3(8.46f, 3.6f, -2.5f), Vector3.up, 0.06f, copperMat);
+            Pipe("Conduit_East_DeskDrop", t, new Vector3(8.46f, 1.68f, -2.5f), new Vector3(8.46f, 0.85f, -2.5f), 0.06f, copperMat, false);
+            PipeJoint("Conduit_East_DeskElbow", t, new Vector3(8.46f, 0.85f, -2.5f), 0.06f, copperMat);
+            Pipe("Conduit_East_DeskFeed", t, new Vector3(8.46f, 0.85f, -2.5f), new Vector3(6.65f, 0.85f, -2.5f), 0.055f, copperMat, false);
         }
 
         static void CreateGeneratorFloorPowerCables(Transform root)
@@ -1566,10 +1689,12 @@ namespace Sector7.EditorTools
             grp.transform.SetParent(root, false);
             var t = grp.transform;
 
-            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var panelMat  = "Assets/Materials/Mat_Generator_Panel.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
-            var ledGreen  = "Assets/Materials/Mat_LED_Green.mat";
+            var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
+            var panelMat        = "Assets/Materials/Mat_Generator_Panel.mat";
+            var hazardMat       = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var rubberMat       = "Assets/Materials/Mat_Industrial_Rubber.mat";
+            var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+            var ledGreen        = "Assets/Materials/Mat_LED_Green.mat";
 
             Cube("Generator_CableCollector", t, new Vector3(-5.92f, 0.32f, -2.85f), new Vector3(0.16f, 0.30f, 0.36f), panelMat, false);
             Cube("Generator_CollectorStripe",t, new Vector3(-5.83f, 0.32f, -2.85f), new Vector3(0.02f, 0.08f, 0.32f), hazardMat, false);
@@ -1610,11 +1735,11 @@ namespace Sector7.EditorTools
                     Vector3 segStart = pA + perp * offsetVal;
                     Vector3 segEnd   = pB + perp * offsetVal;
 
-                    Pipe(cName + "_Seg_" + i, t, segStart, segEnd, cableDiam, wallMat, false);
+                    Pipe(cName + "_Seg_" + i, t, segStart, segEnd, cableDiam, rubberMat, false);
 
                     if (i > 0)
                     {
-                        PipeJoint(cName + "_Joint_" + i, t, segStart, cableDiam, wallMat);
+                        PipeJoint(cName + "_Joint_" + i, t, segStart, cableDiam, rubberMat);
                     }
                 }
             }
@@ -1630,7 +1755,7 @@ namespace Sector7.EditorTools
             for (int i = 0; i < clampPositions.Length; i++)
             {
                 var cp = clampPositions[i];
-                var clampGo = Cube("FloorCableClamp_" + i, t, cp, new Vector3(0.08f, 0.06f, 0.24f), wallMat, false);
+                var clampGo = Cube("FloorCableClamp_" + i, t, cp, new Vector3(0.08f, 0.06f, 0.24f), hazardYellowMat, false);
                 clampGo.transform.localEulerAngles = new Vector3(0f, 30f, 0f);
             }
 
@@ -1663,36 +1788,39 @@ namespace Sector7.EditorTools
             var t = grp.transform;
 
             var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
-            var screenMat = "Assets/Materials/Mat_Computer_Screen.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+            var frostMat  = "Assets/Materials/Mat_FrostCryo_PBR.mat";
+            var brassMat  = "Assets/Materials/Mat_Brass_PBR.mat";
+            var chromeMat = "Assets/Materials/Mat_Chrome_PBR.mat";
+            var dialMat   = "Assets/Materials/Mat_GaugeDial_PBR.mat";
 
-            Pipe("Cryo_Header_Pipe", t, new Vector3(0.3f, 3.5f, 2.0f), new Vector3(2.5f, 3.5f, 2.0f), 0.16f, wallMat, false);
-            PipeFlange("Cryo_Header_Flange_1", t, new Vector3(0.9f, 3.5f, 2.0f), Vector3.right, 0.16f, wallMat);
-            PipeFlange("Cryo_Header_Flange_2", t, new Vector3(1.7f, 3.5f, 2.0f), Vector3.right, 0.16f, wallMat);
+            Pipe("Cryo_Header_Pipe", t, new Vector3(0.3f, 3.5f, 2.0f), new Vector3(2.5f, 3.5f, 2.0f), 0.16f, frostMat, false);
+            PipeFlange("Cryo_Header_Flange_1", t, new Vector3(0.9f, 3.5f, 2.0f), Vector3.right, 0.16f, brassMat);
+            PipeFlange("Cryo_Header_Flange_2", t, new Vector3(1.7f, 3.5f, 2.0f), Vector3.right, 0.16f, brassMat);
 
-            PipeJoint("Cryo_Elbow_Top", t, new Vector3(2.5f, 3.5f, 2.0f), 0.16f, wallMat);
-            Pipe("Cryo_Feeder_To_Valve", t, new Vector3(2.5f, 3.5f, 2.0f), new Vector3(2.5f, 3.5f, 2.25f), 0.16f, wallMat, false);
+            PipeJoint("Cryo_Elbow_Top", t, new Vector3(2.5f, 3.5f, 2.0f), 0.16f, frostMat);
+            Pipe("Cryo_Feeder_To_Valve", t, new Vector3(2.5f, 3.5f, 2.0f), new Vector3(2.5f, 3.5f, 2.25f), 0.16f, frostMat, false);
 
-            Cube("Cryo_Valve_Body", t, new Vector3(2.5f, 3.5f, 2.15f), new Vector3(0.24f, 0.24f, 0.24f), wallMat, false);
-            Cylinder("Cryo_Valve_Spindle", t, new Vector3(2.5f, 3.66f, 2.15f), Vector3.zero, new Vector3(0.05f, 0.08f, 0.05f), wallMat, false);
+            Cube("Cryo_Valve_Body", t, new Vector3(2.5f, 3.5f, 2.15f), new Vector3(0.24f, 0.24f, 0.24f), brassMat, false);
+            Cylinder("Cryo_Valve_Spindle", t, new Vector3(2.5f, 3.66f, 2.15f), Vector3.zero, new Vector3(0.05f, 0.08f, 0.05f), brassMat, false);
             Cylinder("Cryo_Valve_Wheel",   t, new Vector3(2.5f, 3.74f, 2.15f), Vector3.zero, new Vector3(0.32f, 0.025f, 0.32f), hazardMat, false);
-            Cube("Cryo_Valve_Spoke_1",     t, new Vector3(2.5f, 3.74f, 2.15f), new Vector3(0.30f, 0.03f, 0.04f), wallMat, false);
-            Cube("Cryo_Valve_Spoke_2",     t, new Vector3(2.5f, 3.74f, 2.15f), new Vector3(0.04f, 0.03f, 0.30f), wallMat, false);
+            Cube("Cryo_Valve_Spoke_1",     t, new Vector3(2.5f, 3.74f, 2.15f), new Vector3(0.30f, 0.03f, 0.04f), brassMat, false);
+            Cube("Cryo_Valve_Spoke_2",     t, new Vector3(2.5f, 3.74f, 2.15f), new Vector3(0.04f, 0.03f, 0.30f), brassMat, false);
 
-            PipeJoint("Cryo_Elbow_Drop", t, new Vector3(2.5f, 3.5f, 2.25f), 0.16f, wallMat);
-            Pipe("Cryo_Drop_Upper", t, new Vector3(2.5f, 3.5f, 2.25f), new Vector3(2.5f, 2.75f, 2.25f), 0.13f, wallMat, false);
-            PipeFlange("Cryo_Drop_Flange_Top", t, new Vector3(2.5f, 3.15f, 2.25f), Vector3.up, 0.13f, wallMat);
+            PipeJoint("Cryo_Elbow_Drop", t, new Vector3(2.5f, 3.5f, 2.25f), 0.16f, frostMat);
+            Pipe("Cryo_Drop_Upper", t, new Vector3(2.5f, 3.5f, 2.25f), new Vector3(2.5f, 2.75f, 2.25f), 0.13f, frostMat, false);
+            PipeFlange("Cryo_Drop_Flange_Top", t, new Vector3(2.5f, 3.15f, 2.25f), Vector3.up, 0.13f, brassMat);
 
             Cube("Cryo_Regulator_Block", t, new Vector3(2.5f, 2.62f, 2.25f), new Vector3(0.22f, 0.24f, 0.22f), wallMat, false);
 
-            Cylinder("Cryo_Gauge_Stem", t, new Vector3(2.36f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.04f, 0.04f, 0.04f), wallMat, false);
-            Cylinder("Cryo_Gauge_Dial", t, new Vector3(2.32f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.18f, 0.02f, 0.18f), wallMat, false);
-            Cylinder("Cryo_Gauge_Face", t, new Vector3(2.30f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.15f, 0.01f, 0.15f), screenMat, false);
+            Cylinder("Cryo_Gauge_Stem", t, new Vector3(2.36f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.04f, 0.04f, 0.04f), chromeMat, false);
+            Cylinder("Cryo_Gauge_Dial", t, new Vector3(2.32f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.18f, 0.02f, 0.18f), chromeMat, false);
+            Cylinder("Cryo_Gauge_Face", t, new Vector3(2.30f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.15f, 0.01f, 0.15f), dialMat, false);
 
-            Cylinder("Cryo_Purge_Valve", t, new Vector3(2.65f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.05f, 0.05f, 0.05f), hazardMat, false);
+            Cylinder("Cryo_Purge_Valve", t, new Vector3(2.65f, 2.62f, 2.25f), new Vector3(0f, 0f, 90f), new Vector3(0.05f, 0.05f, 0.05f), brassMat, false);
 
-            Pipe("Cryo_Drop_Lower", t, new Vector3(2.5f, 2.50f, 2.25f), new Vector3(2.5f, 1.85f, 2.25f), 0.13f, wallMat, false);
-            PipeFlange("Cryo_Drop_Flange_Bottom", t, new Vector3(2.5f, 2.05f, 2.25f), Vector3.up, 0.13f, wallMat);
+            Pipe("Cryo_Drop_Lower", t, new Vector3(2.5f, 2.50f, 2.25f), new Vector3(2.5f, 1.85f, 2.25f), 0.13f, frostMat, false);
+            PipeFlange("Cryo_Drop_Flange_Bottom", t, new Vector3(2.5f, 2.05f, 2.25f), Vector3.up, 0.13f, brassMat);
 
             Cube("Cryo_Intake_Manifold", t, new Vector3(2.5f, 1.82f, 2.28f), new Vector3(0.40f, 0.12f, 0.36f), wallMat, false);
             Cube("Cryo_Manifold_Fin_L",  t, new Vector3(2.28f, 1.82f, 2.28f), new Vector3(0.03f, 0.10f, 0.32f), wallMat, false);
@@ -1710,6 +1838,9 @@ namespace Sector7.EditorTools
             var hazardMat  = "Assets/Materials/Mat_Hazard_Stripes.mat";
             var cautionMat = "Assets/Materials/Mat_BlastDoor_Caution.mat";
             var ledGreen   = "Assets/Materials/Mat_LED_Green.mat";
+            var chromeMat  = "Assets/Materials/Mat_Chrome_PBR.mat";
+            var rubberMat  = "Assets/Materials/Mat_Industrial_Rubber.mat";
+            var powderMat  = "Assets/Materials/Mat_PowderCoat_Black.mat";
 
             // 1. Diagnostic Datapad / Technician Tablet
             var padGo = Cube("Diagnostic_Datapad_Chassis", zoneD, new Vector3(0.35f, 1.015f, 0.24f), new Vector3(0.20f, 0.012f, 0.28f), wallMat, false);
@@ -1746,7 +1877,7 @@ namespace Sector7.EditorTools
             // 3. Heavy-Duty Optical Alignment Scanner Tool
             var scnGo = Cube("Optical_Scanner_Tool", zoneD, new Vector3(0.18f, 1.025f, 0.44f), new Vector3(0.08f, 0.045f, 0.16f), panelMat, false);
             scnGo.transform.localEulerAngles = new Vector3(0f, 15f, 0f);
-            Cube("Scanner_Rubber_Grip", scnGo.transform, new Vector3(0f, 0f, -0.25f), new Vector3(1.08f, 1.08f, 0.45f), wallMat, false);
+            Cube("Scanner_Rubber_Grip", scnGo.transform, new Vector3(0f, 0f, -0.25f), new Vector3(1.08f, 1.08f, 0.45f), rubberMat, false);
 
             var scnScreen = GameObject.CreatePrimitive(PrimitiveType.Quad);
             scnScreen.name = "Scanner_Screen";
@@ -1764,7 +1895,7 @@ namespace Sector7.EditorTools
             wrGo.transform.SetParent(zoneD, false);
             wrGo.transform.localPosition    = new Vector3(0.16f, 1.012f, 0.26f);
             wrGo.transform.localEulerAngles = new Vector3(0f, 35f, 0f);
-            Cylinder("Wrench_Shaft", wrGo.transform, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.012f, 0.06f, 0.012f), wallMat, false);
+            Cylinder("Wrench_Shaft", wrGo.transform, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.012f, 0.06f, 0.012f), chromeMat, false);
             Cylinder("Wrench_Handle", wrGo.transform, new Vector3(-0.055f, 0f, 0.02f), new Vector3(90f, 0f, 0f), new Vector3(0.012f, 0.025f, 0.012f), hazardMat, false);
 
             // 5. Pressurized Optical Cleaner Canister
@@ -1773,14 +1904,14 @@ namespace Sector7.EditorTools
             Cylinder("Cleaner_Nozzle_Cap",    zoneD, new Vector3(0.48f, 1.17f, -0.44f), Vector3.zero, new Vector3(0.025f, 0.015f, 0.025f), panelMat, false);
 
             // 6. Under-Desk Sub-Chassis PC Station & Cable Loom
-            Cube("UnderDesk_PC_Tower", zoneD, new Vector3(-0.35f, 0.28f, 0.05f), new Vector3(0.24f, 0.54f, 0.46f), wallMat, false);
-            Cube("UnderDesk_PC_Front", zoneD, new Vector3(-0.35f, 0.28f, 0.285f), new Vector3(0.22f, 0.50f, 0.02f), panelMat, false);
-            Pipe("Data_Cable_Loom", zoneD, new Vector3(-0.35f, 0.55f, 0.05f), new Vector3(-0.10f, 0.95f, 0.12f), 0.05f, wallMat, false);
+            Cube("UnderDesk_PC_Tower", zoneD, new Vector3(-0.35f, 0.28f, 0.05f), new Vector3(0.24f, 0.54f, 0.46f), powderMat, false);
+            Cube("UnderDesk_PC_Front", zoneD, new Vector3(-0.35f, 0.28f, 0.285f), new Vector3(0.22f, 0.50f, 0.02f), powderMat, false);
+            Pipe("Data_Cable_Loom", zoneD, new Vector3(-0.35f, 0.55f, 0.05f), new Vector3(-0.10f, 0.95f, 0.12f), 0.05f, rubberMat, false);
 
             // 7. Desk Gooseneck Task Lamp
             Cube("TaskLamp_Clamp", zoneD, new Vector3(0.55f, 1.03f, -0.38f), new Vector3(0.06f, 0.06f, 0.06f), wallMat, false);
-            Pipe("TaskLamp_Stem_1", zoneD, new Vector3(0.55f, 1.06f, -0.38f), new Vector3(0.55f, 1.25f, -0.35f), 0.02f, wallMat, false);
-            Pipe("TaskLamp_Stem_2", zoneD, new Vector3(0.55f, 1.25f, -0.35f), new Vector3(0.52f, 1.30f, -0.28f), 0.02f, wallMat, false);
+            Pipe("TaskLamp_Stem_1", zoneD, new Vector3(0.55f, 1.06f, -0.38f), new Vector3(0.55f, 1.25f, -0.35f), 0.02f, chromeMat, false);
+            Pipe("TaskLamp_Stem_2", zoneD, new Vector3(0.55f, 1.25f, -0.35f), new Vector3(0.52f, 1.30f, -0.28f), 0.02f, chromeMat, false);
 
             var hoodGo = Cube("TaskLamp_Hood", zoneD, new Vector3(0.52f, 1.30f, -0.26f), new Vector3(0.08f, 0.05f, 0.12f), wallMat, false);
             hoodGo.transform.localEulerAngles = new Vector3(35f, 0f, 0f);
@@ -1802,7 +1933,7 @@ namespace Sector7.EditorTools
                     "Assets/Models/Model_StorageLocker.obj", PrimitiveType.Cube,
                     "StorageLocker_" + i, zoneD,
                     new Vector3(1.3f, 1.05f, (i == 0 ? 1.8f : -1.8f)),
-                    new Vector3(0f, 90f, 0f), new Vector3(0.8f, 2.1f, 0.6f), null, true);
+                    new Vector3(0f, 90f, 0f), new Vector3(0.8f, 2.1f, 0.6f), powderMat, true);
             }
         }
 
@@ -1881,6 +2012,11 @@ namespace Sector7.EditorTools
             var redMat    = "Assets/Materials/Mat_LED_Red.mat";
             var greenMat  = "Assets/Materials/Mat_LED_Green.mat";
             var coreGlow  = "Assets/Materials/Mat_Core_Glow.mat";
+            var powderMat = "Assets/Materials/Mat_PowderCoat_Black.mat";
+            var rubberMat = "Assets/Materials/Mat_Industrial_Rubber.mat";
+            var brassMat  = "Assets/Materials/Mat_Brass_PBR.mat";
+            var chromeMat = "Assets/Materials/Mat_Chrome_PBR.mat";
+            var dialMat   = "Assets/Materials/Mat_GaugeDial_PBR.mat";
 
             // 1. Server Racks along walls (East Wall & South Wall)
             Vector3[] rackPos = {
@@ -1899,7 +2035,7 @@ namespace Sector7.EditorTools
                 var rGo = CreateAssetModelOrPrimitive(
                     "Assets/Models/Model_ServerRack.obj", PrimitiveType.Cube,
                     "ServerRack_0" + (i + 1), t, rackPos[i], rackRot[i],
-                    new Vector3(0.85f, 2.4f, 0.85f), wallMat, true);
+                    new Vector3(0.85f, 2.4f, 0.85f), powderMat, true);
 
                 // Front server blade mesh panel
                 Cube("Rack_MeshPanel_" + i, rGo.transform, new Vector3(0f, 0f, 0.44f),
@@ -1924,14 +2060,14 @@ namespace Sector7.EditorTools
                 {
                     Cylinder($"Rack_Fan_{i}_{f}", rGo.transform,
                              new Vector3(f * 0.22f, 1.22f, 0f), Vector3.zero,
-                             new Vector3(0.24f, 0.04f, 0.24f), wallMat, false);
+                             new Vector3(0.24f, 0.04f, 0.24f), powderMat, false);
                 }
 
                 // Cable harness riser leading up into overhead cable tray
                 Pipe($"Rack_CableRiser_{i}", t,
                      rackPos[i] + new Vector3(0f, 1.2f, 0f),
                      new Vector3(rackPos[i].x, 3.65f, rackPos[i].z),
-                     0.06f, wallMat, false);
+                     0.06f, rubberMat, false);
             }
 
             // 2. Wall-mounted Fire Extinguisher Unit
@@ -1952,12 +2088,13 @@ namespace Sector7.EditorTools
                 new Vector3(0.18f, 0.45f, 0.18f), redMat, false);
 
             // Valve, squeeze handle & pressure gauge
-            Cylinder("FE_Valve_Neck", feGrp.transform, new Vector3(0f, 0.26f, 0f), Vector3.zero, new Vector3(0.04f, 0.08f, 0.04f), wallMat, false);
+            Cylinder("FE_Valve_Neck", feGrp.transform, new Vector3(0f, 0.26f, 0f), Vector3.zero, new Vector3(0.04f, 0.08f, 0.04f), brassMat, false);
             Cube("FE_Lever_Handle", feGrp.transform, new Vector3(0f, 0.30f, 0.06f), new Vector3(0.03f, 0.02f, 0.12f), redMat, false);
-            Cylinder("FE_Gauge_Dial", feGrp.transform, new Vector3(0.06f, 0.26f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.06f, 0.015f, 0.06f), screenMat, false);
+            Cylinder("FE_Gauge_Rim", feGrp.transform, new Vector3(0.06f, 0.26f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.065f, 0.012f, 0.065f), chromeMat, false);
+            Cylinder("FE_Gauge_Dial", feGrp.transform, new Vector3(0.065f, 0.26f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.055f, 0.015f, 0.055f), dialMat, false);
 
             // Flexible hose & nozzle
-            Pipe("FE_Hose", feGrp.transform, new Vector3(-0.04f, 0.26f, 0f), new Vector3(-0.11f, 0.05f, 0f), 0.025f, wallMat, false);
+            Pipe("FE_Hose", feGrp.transform, new Vector3(-0.04f, 0.26f, 0f), new Vector3(-0.11f, 0.05f, 0f), 0.025f, rubberMat, false);
             Cylinder("FE_Nozzle", feGrp.transform, new Vector3(-0.11f, -0.08f, 0f), Vector3.zero, new Vector3(0.04f, 0.12f, 0.04f), wallMat, false);
 
             // 3. Overhead Cable Trays with cables running across rooms
@@ -1969,9 +2106,9 @@ namespace Sector7.EditorTools
             monBank.transform.localPosition    = new Vector3(6.2f, 2.75f, -2.5f);
             monBank.transform.localEulerAngles = new Vector3(25f, -90f, 0f);
 
-            Pipe("MonBank_Support_L", monBank.transform, new Vector3(-0.55f, 0.5f, 0f), new Vector3(-0.55f, 1.25f, 0f), 0.04f, wallMat, false);
-            Pipe("MonBank_Support_R", monBank.transform, new Vector3( 0.55f, 0.5f, 0f), new Vector3( 0.55f, 1.25f, 0f), 0.04f, wallMat, false);
-            Cube("MonBank_Backframe", monBank.transform, Vector3.zero, new Vector3(1.6f, 0.95f, 0.06f), wallMat, false);
+            Pipe("MonBank_Support_L", monBank.transform, new Vector3(-0.55f, 0.5f, 0f), new Vector3(-0.55f, 1.25f, 0f), 0.04f, powderMat, false);
+            Pipe("MonBank_Support_R", monBank.transform, new Vector3( 0.55f, 0.5f, 0f), new Vector3( 0.55f, 1.25f, 0f), 0.04f, powderMat, false);
+            Cube("MonBank_Backframe", monBank.transform, Vector3.zero, new Vector3(1.6f, 0.95f, 0.06f), powderMat, false);
 
             string[] camTitles = {
                 "CAM 01: CORE CHAMBER\nSTATUS: UNSTABLE",
@@ -2053,7 +2190,7 @@ namespace Sector7.EditorTools
 
             // Handset cradle
             Cube("IC_Handset", icGo.transform, new Vector3(0.14f, 0f, 0.08f), new Vector3(0.04f, 0.22f, 0.06f), wallMat, false);
-            Pipe("IC_CoiledCord", icGo.transform, new Vector3(0.14f, -0.10f, 0.08f), new Vector3(0f, -0.15f, 0.05f), 0.015f, wallMat, false);
+            Pipe("IC_CoiledCord", icGo.transform, new Vector3(0.14f, -0.10f, 0.08f), new Vector3(0f, -0.15f, 0.05f), 0.015f, rubberMat, false);
 
             CreatePlacard(icGo.transform, "IC_Label", new Vector3(0f, 0.16f, 0.09f), Vector3.zero,
                           new Vector2(0.18f, 0.05f), "A.R.I.A INTERCOM", Color.white, redMat);
@@ -2069,6 +2206,7 @@ namespace Sector7.EditorTools
             var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
             var cyanMat   = "Assets/Materials/Mat_Laser_Beam.mat";
             var orangeMat = "Assets/Materials/Mat_Generator_Panel.mat";
+            var rubberMat = "Assets/Materials/Mat_Industrial_Rubber.mat";
 
             // Main East-West Trunk at y = 3.65m, z = -4.5m spanning x from -8.2f to +8.2f
             float yTray = 3.65f;
@@ -2094,7 +2232,7 @@ namespace Sector7.EditorTools
             }
 
             // Bundled cables running continuously inside the tray
-            Pipe("Cable_HeavyPower_Black", t, new Vector3(-8.2f, yTray + 0.03f, zTrunk - 0.12f), new Vector3(8.2f, yTray + 0.03f, zTrunk - 0.12f), 0.045f, wallMat, false);
+            Pipe("Cable_HeavyPower_Black", t, new Vector3(-8.2f, yTray + 0.03f, zTrunk - 0.12f), new Vector3(8.2f, yTray + 0.03f, zTrunk - 0.12f), 0.045f, rubberMat, false);
             Pipe("Cable_HighVoltage_Striped", t, new Vector3(-8.2f, yTray + 0.03f, zTrunk - 0.04f), new Vector3(8.2f, yTray + 0.03f, zTrunk - 0.04f), 0.040f, hazardMat, false);
             Pipe("Cable_DataOptic_Cyan", t, new Vector3(-8.2f, yTray + 0.03f, zTrunk + 0.04f), new Vector3(8.2f, yTray + 0.03f, zTrunk + 0.04f), 0.035f, cyanMat, false);
             Pipe("Cable_Control_Orange", t, new Vector3(-8.2f, yTray + 0.03f, zTrunk + 0.12f), new Vector3(8.2f, yTray + 0.03f, zTrunk + 0.12f), 0.035f, orangeMat, false);
@@ -2109,7 +2247,7 @@ namespace Sector7.EditorTools
                      new Vector3(0.40f, 0.02f, 0.04f), wallMat, false);
             }
             Pipe("Cable_R1_Data_Cyan", t, new Vector3(7.5f - 0.05f, yTray + 0.03f, -7.5f), new Vector3(7.5f - 0.05f, yTray + 0.03f, -2.5f), 0.035f, cyanMat, false);
-            Pipe("Cable_R1_Power_Black", t, new Vector3(7.5f + 0.05f, yTray + 0.03f, -7.5f), new Vector3(7.5f + 0.05f, yTray + 0.03f, -2.5f), 0.040f, wallMat, false);
+            Pipe("Cable_R1_Power_Black", t, new Vector3(7.5f + 0.05f, yTray + 0.03f, -7.5f), new Vector3(7.5f + 0.05f, yTray + 0.03f, -2.5f), 0.040f, rubberMat, false);
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -2121,24 +2259,28 @@ namespace Sector7.EditorTools
             grp.transform.SetParent(root, false);
             var t = grp.transform;
 
-            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var genMat    = "Assets/Materials/Mat_Generator_Panel.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
-            var greenMat  = "Assets/Materials/Mat_LED_Green.mat";
-            var redMat    = "Assets/Materials/Mat_LED_Red.mat";
+            var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
+            var genMat          = "Assets/Materials/Mat_Generator_Panel.mat";
+            var hazardMat       = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var greenMat        = "Assets/Materials/Mat_LED_Green.mat";
+            var redMat          = "Assets/Materials/Mat_LED_Red.mat";
+            var powderMat       = "Assets/Materials/Mat_PowderCoat_Black.mat";
+            var copperMat       = "Assets/Materials/Mat_Copper_PBR.mat";
+            var rubberMat       = "Assets/Materials/Mat_Industrial_Rubber.mat";
+            var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
 
             // 1. High-Voltage Step-Up Transformer with Porcelain Ceramic Bushings
             var tfPos = new Vector3(-7.2f, 0f, -6.2f);
             var tfGo = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_TransformerBox.obj", PrimitiveType.Cube,
                 "Substation_Transformer", t, tfPos + new Vector3(0f, 0.9f, 0f),
-                Vector3.zero, new Vector3(1.4f, 1.8f, 1.2f), genMat, true);
+                Vector3.zero, new Vector3(1.4f, 1.8f, 1.2f), powderMat, true);
 
             // Radiator cooling fins on East and West sides
             for (int f = -3; f <= 3; f++)
             {
-                Cube($"TFin_East_{f}", tfGo.transform, new Vector3(0.52f, 0f, f * 0.15f), new Vector3(0.08f, 0.75f, 0.02f), wallMat, false);
-                Cube($"TFin_West_{f}", tfGo.transform, new Vector3(-0.52f, 0f, f * 0.15f), new Vector3(0.08f, 0.75f, 0.02f), wallMat, false);
+                Cube($"TFin_East_{f}", tfGo.transform, new Vector3(0.52f, 0f, f * 0.15f), new Vector3(0.08f, 0.75f, 0.02f), powderMat, false);
+                Cube($"TFin_West_{f}", tfGo.transform, new Vector3(-0.52f, 0f, f * 0.15f), new Vector3(0.08f, 0.75f, 0.02f), powderMat, false);
             }
 
             // 3 Stepped Porcelain Insulator Bushings on top
@@ -2156,15 +2298,15 @@ namespace Sector7.EditorTools
                 }
 
                 // Electrode terminal & spark horn
-                Cylinder($"Bushing_Stud_{b}", bBase.transform, new Vector3(0f, 0.38f, 0f), Vector3.zero, new Vector3(0.03f, 0.10f, 0.03f), genMat, false);
-                Cube($"Spark_Horn_{b}", bBase.transform, new Vector3(0.05f, 0.38f, 0f), new Vector3(0.08f, 0.015f, 0.015f), hazardMat, false);
+                Cylinder($"Bushing_Stud_{b}", bBase.transform, new Vector3(0f, 0.38f, 0f), Vector3.zero, new Vector3(0.03f, 0.10f, 0.03f), copperMat, false);
+                Cube($"Spark_Horn_{b}", bBase.transform, new Vector3(0.05f, 0.38f, 0f), new Vector3(0.08f, 0.015f, 0.015f), hazardYellowMat, false);
             }
 
             // Oil Conservator Tank on top rear
-            Cylinder("Transformer_Conservator", tfGo.transform, new Vector3(0f, 1.15f, -0.35f), new Vector3(0f, 0f, 90f), new Vector3(0.24f, 0.55f, 0.24f), wallMat, false);
+            Cylinder("Transformer_Conservator", tfGo.transform, new Vector3(0f, 1.15f, -0.35f), new Vector3(0f, 0f, 90f), new Vector3(0.24f, 0.55f, 0.24f), powderMat, false);
 
             // Grounding copper bus bar to floor
-            Pipe("Transformer_Ground_Strap", t, tfPos + new Vector3(0.6f, 0.2f, -0.5f), tfPos + new Vector3(0.8f, 0.02f, -0.5f), 0.03f, hazardMat, false);
+            Pipe("Transformer_Ground_Strap", t, tfPos + new Vector3(0.6f, 0.2f, -0.5f), tfPos + new Vector3(0.8f, 0.02f, -0.5f), 0.03f, copperMat, false);
 
             // Hazard Placard on Transformer front
             CreatePlacard(tfGo.transform, "Transformer_Hazard_Sign", new Vector3(0f, 0.15f, 0.52f), Vector3.zero,
@@ -2177,14 +2319,14 @@ namespace Sector7.EditorTools
             bRackGo.transform.localEulerAngles = Vector3.zero;
 
             // Heavy 3-tier steel shelving frame
-            Cube("BRack_Frame_L", bRackGo.transform, new Vector3(-1.05f, 1.1f, 0f), new Vector3(0.08f, 2.2f, 0.55f), wallMat, true);
-            Cube("BRack_Frame_R", bRackGo.transform, new Vector3( 1.05f, 1.1f, 0f), new Vector3(0.08f, 2.2f, 0.55f), wallMat, true);
-            Cube("BRack_Frame_T", bRackGo.transform, new Vector3( 0f, 2.2f, 0f),    new Vector3(2.18f, 0.08f, 0.55f), wallMat, true);
+            Cube("BRack_Frame_L", bRackGo.transform, new Vector3(-1.05f, 1.1f, 0f), new Vector3(0.08f, 2.2f, 0.55f), powderMat, true);
+            Cube("BRack_Frame_R", bRackGo.transform, new Vector3( 1.05f, 1.1f, 0f), new Vector3(0.08f, 2.2f, 0.55f), powderMat, true);
+            Cube("BRack_Frame_T", bRackGo.transform, new Vector3( 0f, 2.2f, 0f),    new Vector3(2.18f, 0.08f, 0.55f), powderMat, true);
 
             for (int tier = 0; tier < 3; tier++)
             {
                 float yShelf = 0.45f + tier * 0.70f;
-                Cube($"BRack_Shelf_{tier}", bRackGo.transform, new Vector3(0f, yShelf, 0f), new Vector3(2.1f, 0.05f, 0.52f), wallMat, false);
+                Cube($"BRack_Shelf_{tier}", bRackGo.transform, new Vector3(0f, yShelf, 0f), new Vector3(2.1f, 0.05f, 0.52f), powderMat, false);
 
                 // 2 battery charging modules per tier
                 for (int m = -1; m <= 1; m += 2)
@@ -2194,7 +2336,7 @@ namespace Sector7.EditorTools
                                    new Vector3(0.72f, 0.42f, 0.45f), genMat, true);
 
                     // Caution hazard band across battery
-                    Cube($"Bat_Band_{tier}_{m}", bat.transform, new Vector3(0f, 0f, 0f), new Vector3(1.02f, 0.15f, 1.02f), hazardMat, false);
+                    Cube($"Bat_Band_{tier}_{m}", bat.transform, new Vector3(0f, 0f, 0f), new Vector3(1.02f, 0.15f, 1.02f), hazardYellowMat, false);
 
                     // Charging status indicator LEDs
                     var led = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -2209,7 +2351,7 @@ namespace Sector7.EditorTools
                     // Charging cable from top bus bar
                     Pipe($"Bat_Cable_{tier}_{m}", bRackGo.transform,
                          new Vector3(m * 0.52f, 2.15f, 0f),
-                         new Vector3(m * 0.52f, yShelf + 0.45f, 0f), 0.025f, wallMat, false);
+                         new Vector3(m * 0.52f, yShelf + 0.45f, 0f), 0.025f, rubberMat, false);
                 }
             }
 
@@ -2222,8 +2364,8 @@ namespace Sector7.EditorTools
             trGo.transform.localPosition = Vector3.zero;
 
             // Trench curbs running from x = -7.4f to -5.0f along z = -4.8f
-            Cube("Trench_Curb_N", trGo.transform, new Vector3(-6.2f, 0.035f, -4.60f), new Vector3(2.4f, 0.05f, 0.05f), wallMat, false);
-            Cube("Trench_Curb_S", trGo.transform, new Vector3(-6.2f, 0.035f, -5.00f), new Vector3(2.4f, 0.05f, 0.05f), wallMat, false);
+            Cube("Trench_Curb_N", trGo.transform, new Vector3(-6.2f, 0.035f, -4.60f), new Vector3(2.4f, 0.05f, 0.05f), hazardYellowMat, false);
+            Cube("Trench_Curb_S", trGo.transform, new Vector3(-6.2f, 0.035f, -5.00f), new Vector3(2.4f, 0.05f, 0.05f), hazardYellowMat, false);
 
             // 4 Metal cross grates
             for (int g = 0; g < 4; g++)
@@ -2243,8 +2385,8 @@ namespace Sector7.EditorTools
             }
 
             // High-voltage cables laying inside trench
-            Pipe("Trench_Cable_1", trGo.transform, new Vector3(-7.4f, 0.015f, -4.75f), new Vector3(-5.0f, 0.015f, -4.75f), 0.04f, wallMat, false);
-            Pipe("Trench_Cable_2", trGo.transform, new Vector3(-7.4f, 0.015f, -4.85f), new Vector3(-5.0f, 0.015f, -4.85f), 0.04f, hazardMat, false);
+            Pipe("Trench_Cable_1", trGo.transform, new Vector3(-7.4f, 0.015f, -4.75f), new Vector3(-5.0f, 0.015f, -4.75f), 0.04f, rubberMat, false);
+            Pipe("Trench_Cable_2", trGo.transform, new Vector3(-7.4f, 0.015f, -4.85f), new Vector3(-5.0f, 0.015f, -4.85f), 0.04f, hazardYellowMat, false);
 
             // 4. Warning Placards on Walls
             CreatePlacard(t, "Sign_Substation_Main", new Vector3(-8.62f, 2.5f, -4.5f), new Vector3(0f, 90f, 0f),
@@ -2263,10 +2405,16 @@ namespace Sector7.EditorTools
             grp.transform.SetParent(root, false);
             var t = grp.transform;
 
-            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
-            var coreGlow  = "Assets/Materials/Mat_Core_Glow.mat";
-            var screenMat = "Assets/Materials/Mat_Computer_Screen.mat";
+            var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
+            var hazardMat       = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var coreGlow        = "Assets/Materials/Mat_Core_Glow.mat";
+            var screenMat       = "Assets/Materials/Mat_Computer_Screen.mat";
+            var frostMat        = "Assets/Materials/Mat_FrostCryo_PBR.mat";
+            var brassMat        = "Assets/Materials/Mat_Brass_PBR.mat";
+            var chromeMat       = "Assets/Materials/Mat_Chrome_PBR.mat";
+            var dialMat         = "Assets/Materials/Mat_GaugeDial_PBR.mat";
+            var rubberMat       = "Assets/Materials/Mat_Industrial_Rubber.mat";
+            var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
 
             // 1. Cryo Dewar Tanks (Placed safely along perimeter walls away from laser path)
             Vector3[] dewarPos = {
@@ -2282,30 +2430,31 @@ namespace Sector7.EditorTools
                     "Cryo_Dewar_0" + (i + 1), t, dewarPos[i] + new Vector3(0f, 0.7f, 0f),
                     Vector3.zero, new Vector3(0.68f, 1.4f, 0.68f), wallMat, true);
 
-                // Domed top cap
+                // Domed top cap with cryogenic frost
                 var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 dome.name = $"Dewar_Dome_{i}";
                 Object.DestroyImmediate(dome.GetComponent<Collider>());
                 dome.transform.SetParent(dGo.transform, false);
                 dome.transform.localPosition = new Vector3(0f, 0.5f, 0f);
                 dome.transform.localScale    = new Vector3(1.0f, 0.4f, 1.0f);
-                dome.GetComponent<MeshRenderer>().sharedMaterial = LoadMaterial(wallMat);
+                dome.GetComponent<MeshRenderer>().sharedMaterial = LoadMaterial(frostMat);
 
                 // Neck collar & handles
-                Cylinder($"Dewar_Neck_{i}", dGo.transform, new Vector3(0f, 0.72f, 0f), Vector3.zero, new Vector3(0.35f, 0.18f, 0.35f), wallMat, false);
-                Cube($"Dewar_Handle_L_{i}", dGo.transform, new Vector3(-0.4f, 0.65f, 0f), new Vector3(0.12f, 0.04f, 0.08f), hazardMat, false);
-                Cube($"Dewar_Handle_R_{i}", dGo.transform, new Vector3( 0.4f, 0.65f, 0f), new Vector3(0.12f, 0.04f, 0.08f), hazardMat, false);
+                Cylinder($"Dewar_Neck_{i}", dGo.transform, new Vector3(0f, 0.72f, 0f), Vector3.zero, new Vector3(0.35f, 0.18f, 0.35f), frostMat, false);
+                Cube($"Dewar_Handle_L_{i}", dGo.transform, new Vector3(-0.4f, 0.65f, 0f), new Vector3(0.12f, 0.04f, 0.08f), hazardYellowMat, false);
+                Cube($"Dewar_Handle_R_{i}", dGo.transform, new Vector3( 0.4f, 0.65f, 0f), new Vector3(0.12f, 0.04f, 0.08f), hazardYellowMat, false);
 
-                // Valves & pressure gauge
-                Cylinder($"Dewar_Valve_Fill_{i}", dGo.transform, new Vector3(-0.15f, 0.85f, 0f), Vector3.zero, new Vector3(0.06f, 0.08f, 0.06f), coreGlow, false);
-                Cylinder($"Dewar_Valve_Vent_{i}", dGo.transform, new Vector3( 0.15f, 0.85f, 0f), Vector3.zero, new Vector3(0.06f, 0.08f, 0.06f), coreGlow, false);
-                Cylinder($"Dewar_Pressure_Dial_{i}", dGo.transform, new Vector3(0f, 0.75f, 0.22f), new Vector3(0f, 0f, 90f), new Vector3(0.12f, 0.02f, 0.12f), screenMat, false);
+                // Valves & pressure gauge (brass & polished chrome)
+                Cylinder($"Dewar_Valve_Fill_{i}", dGo.transform, new Vector3(-0.15f, 0.85f, 0f), Vector3.zero, new Vector3(0.06f, 0.08f, 0.06f), brassMat, false);
+                Cylinder($"Dewar_Valve_Vent_{i}", dGo.transform, new Vector3( 0.15f, 0.85f, 0f), Vector3.zero, new Vector3(0.06f, 0.08f, 0.06f), brassMat, false);
+                Cylinder($"Dewar_Pressure_Dial_Rim_{i}", dGo.transform, new Vector3(0f, 0.75f, 0.22f), new Vector3(0f, 0f, 90f), new Vector3(0.13f, 0.018f, 0.13f), chromeMat, false);
+                Cylinder($"Dewar_Pressure_Dial_{i}", dGo.transform, new Vector3(0f, 0.75f, 0.23f), new Vector3(0f, 0f, 90f), new Vector3(0.11f, 0.02f, 0.11f), dialMat, false);
 
                 // Base caster transport ring
                 Cylinder($"Dewar_Base_Ring_{i}", dGo.transform, new Vector3(0f, -0.48f, 0f), Vector3.zero, new Vector3(1.15f, 0.06f, 1.15f), wallMat, false);
 
                 // Flexible transfer hose to wall/overhead
-                Pipe($"Dewar_Hose_{i}", t, dewarPos[i] + new Vector3(0f, 1.55f, 0f), dewarPos[i] + new Vector3(0f, 3.2f, 0f), 0.045f, wallMat, false);
+                Pipe($"Dewar_Hose_{i}", t, dewarPos[i] + new Vector3(0f, 1.55f, 0f), dewarPos[i] + new Vector3(0f, 3.2f, 0f), 0.045f, rubberMat, false);
 
                 CreatePlacard(dGo.transform, $"Dewar_Sign_{i}", new Vector3(0f, 0f, 0.52f), Vector3.zero,
                               new Vector2(0.45f, 0.22f), "LIQUID NITROGEN\nLN2 -196°C", Color.white, hazardMat);
@@ -2317,14 +2466,14 @@ namespace Sector7.EditorTools
             mfdGo.transform.localPosition = new Vector3(0f, 3.85f, 5.0f);
 
             // Overhead header pipe (at y = 3.85m, well above laser raycast)
-            Pipe("Manifold_Header_Pipe", mfdGo.transform, new Vector3(-6.0f, 0f, 0f), new Vector3(3.0f, 0f, 0f), 0.14f, coreGlow, false);
+            Pipe("Manifold_Header_Pipe", mfdGo.transform, new Vector3(-6.0f, 0f, 0f), new Vector3(3.0f, 0f, 0f), 0.14f, frostMat, false);
 
             for (float px = -5.0f; px <= 2.5f; px += 2.5f)
             {
-                PipeFlange($"Manifold_Flange_{px}", mfdGo.transform, new Vector3(px, 0f, 0f), Vector3.right, 0.14f, wallMat);
+                PipeFlange($"Manifold_Flange_{px}", mfdGo.transform, new Vector3(px, 0f, 0f), Vector3.right, 0.14f, brassMat);
                 // Frost drop branch
-                Pipe($"Manifold_Drop_{px}", mfdGo.transform, new Vector3(px, 0f, 0f), new Vector3(px, -0.45f, 0f), 0.10f, coreGlow, false);
-                Cylinder($"Manifold_ValveWheel_{px}", mfdGo.transform, new Vector3(px, -0.45f, 0.12f), new Vector3(90f, 0f, 0f), new Vector3(0.20f, 0.02f, 0.20f), hazardMat, false);
+                Pipe($"Manifold_Drop_{px}", mfdGo.transform, new Vector3(px, 0f, 0f), new Vector3(px, -0.45f, 0f), 0.10f, frostMat, false);
+                Cylinder($"Manifold_ValveWheel_{px}", mfdGo.transform, new Vector3(px, -0.45f, 0.12f), new Vector3(90f, 0f, 0f), new Vector3(0.20f, 0.02f, 0.20f), hazardYellowMat, false);
             }
 
             // Condensation Drip Particle Systems
@@ -2387,9 +2536,13 @@ namespace Sector7.EditorTools
             grp.transform.SetParent(root, false);
             var t = grp.transform;
 
-            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
-            var coreGlow  = "Assets/Materials/Mat_Core_Glow.mat";
+            var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
+            var hazardMat       = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var coreGlow        = "Assets/Materials/Mat_Core_Glow.mat";
+            var powderMat       = "Assets/Materials/Mat_PowderCoat_Black.mat";
+            var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+            var copperMat       = "Assets/Materials/Mat_Copper_PBR.mat";
+            var rubberMat       = "Assets/Materials/Mat_Industrial_Rubber.mat";
 
             // 1. Overhead Gantry Crane Hoist suspended from ceiling beams
             // Suspended at y = 5.2m spanning across x = [-2.8f .. 2.8f] at z = -0.5f
@@ -2398,36 +2551,36 @@ namespace Sector7.EditorTools
             gantryGo.transform.localPosition = new Vector3(0f, 5.2f, -0.5f);
 
             // Dual heavy steel I-beam gantry bridge
-            Cube("Gantry_Beam_North", gantryGo.transform, new Vector3(0f, 0f,  0.45f), new Vector3(6.5f, 0.35f, 0.20f), wallMat, false);
-            Cube("Gantry_Beam_South", gantryGo.transform, new Vector3(0f, 0f, -0.45f), new Vector3(6.5f, 0.35f, 0.20f), wallMat, false);
+            Cube("Gantry_Beam_North", gantryGo.transform, new Vector3(0f, 0f,  0.45f), new Vector3(6.5f, 0.35f, 0.20f), powderMat, false);
+            Cube("Gantry_Beam_South", gantryGo.transform, new Vector3(0f, 0f, -0.45f), new Vector3(6.5f, 0.35f, 0.20f), powderMat, false);
 
             // End carriages with track wheels
-            Cube("Gantry_EndTruck_West", gantryGo.transform, new Vector3(-3.2f, 0.05f, 0f), new Vector3(0.35f, 0.40f, 1.25f), wallMat, false);
-            Cube("Gantry_EndTruck_East", gantryGo.transform, new Vector3( 3.2f, 0.05f, 0f), new Vector3(0.35f, 0.40f, 1.25f), wallMat, false);
+            Cube("Gantry_EndTruck_West", gantryGo.transform, new Vector3(-3.2f, 0.05f, 0f), new Vector3(0.35f, 0.40f, 1.25f), powderMat, false);
+            Cube("Gantry_EndTruck_East", gantryGo.transform, new Vector3( 3.2f, 0.05f, 0f), new Vector3(0.35f, 0.40f, 1.25f), powderMat, false);
 
             // Traveling Trolley Carriage in center
             var trolley = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_OverheadGantry.obj", PrimitiveType.Cube,
                 "Gantry_Trolley_Carriage", gantryGo.transform, Vector3.zero,
-                Vector3.zero, new Vector3(1.1f, 0.45f, 0.95f), wallMat, false);
+                Vector3.zero, new Vector3(1.1f, 0.45f, 0.95f), powderMat, false);
 
             // Motor drive & grooved cable drum
-            Cylinder("Gantry_Motor_Housing", trolley.transform, new Vector3(-0.35f, 0.25f, 0f), Vector3.zero, new Vector3(0.32f, 0.35f, 0.32f), wallMat, false);
-            Cylinder("Gantry_Cable_Drum", trolley.transform, new Vector3(0.15f, 0.20f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.30f, 0.45f, 0.30f), hazardMat, false);
+            Cylinder("Gantry_Motor_Housing", trolley.transform, new Vector3(-0.35f, 0.25f, 0f), Vector3.zero, new Vector3(0.32f, 0.35f, 0.32f), powderMat, false);
+            Cylinder("Gantry_Cable_Drum", trolley.transform, new Vector3(0.15f, 0.20f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.30f, 0.45f, 0.30f), hazardYellowMat, false);
 
             // Heavy braided steel wire ropes hanging down
-            Pipe("Hoist_Cable_L", gantryGo.transform, new Vector3(-0.15f, -0.1f, 0f), new Vector3(-0.15f, -2.4f, 0f), 0.035f, wallMat, false);
-            Pipe("Hoist_Cable_R", gantryGo.transform, new Vector3( 0.15f, -0.1f, 0f), new Vector3( 0.15f, -2.4f, 0f), 0.035f, wallMat, false);
+            Pipe("Hoist_Cable_L", gantryGo.transform, new Vector3(-0.15f, -0.1f, 0f), new Vector3(-0.15f, -2.4f, 0f), 0.035f, rubberMat, false);
+            Pipe("Hoist_Cable_R", gantryGo.transform, new Vector3( 0.15f, -0.1f, 0f), new Vector3( 0.15f, -2.4f, 0f), 0.035f, rubberMat, false);
 
             // Heavy forged Crane Hook Block at y = 2.5m (hovering over reactor core)
             var hookGo = new GameObject("Crane_Hook_Block");
             hookGo.transform.SetParent(gantryGo.transform, false);
             hookGo.transform.localPosition = new Vector3(0f, -2.5f, 0f);
 
-            Cube("Hook_Sheave_Housing", hookGo.transform, Vector3.zero, new Vector3(0.45f, 0.35f, 0.28f), hazardMat, false);
-            Cylinder("Hook_Shank", hookGo.transform, new Vector3(0f, -0.25f, 0f), Vector3.zero, new Vector3(0.08f, 0.18f, 0.08f), wallMat, false);
-            Cylinder("Hook_Curved_Throat", hookGo.transform, new Vector3(0f, -0.42f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.24f, 0.08f, 0.24f), hazardMat, false);
-            Cube("Hook_Tip", hookGo.transform, new Vector3(0.12f, -0.32f, 0f), new Vector3(0.08f, 0.18f, 0.08f), hazardMat, false);
+            Cube("Hook_Sheave_Housing", hookGo.transform, Vector3.zero, new Vector3(0.45f, 0.35f, 0.28f), hazardYellowMat, false);
+            Cylinder("Hook_Shank", hookGo.transform, new Vector3(0f, -0.25f, 0f), Vector3.zero, new Vector3(0.08f, 0.18f, 0.08f), powderMat, false);
+            Cylinder("Hook_Curved_Throat", hookGo.transform, new Vector3(0f, -0.42f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.24f, 0.08f, 0.24f), hazardYellowMat, false);
+            Cube("Hook_Tip", hookGo.transform, new Vector3(0.12f, -0.32f, 0f), new Vector3(0.08f, 0.18f, 0.08f), hazardYellowMat, false);
 
             CreatePlacard(gantryGo.transform, "Gantry_Capacity_Sign", new Vector3(0f, 0.22f, 0.56f), Vector3.zero,
                           new Vector2(1.6f, 0.20f), "OVERHEAD GANTRY CRANE - 50 TON CAPACITY", Color.black, hazardMat);
@@ -2450,7 +2603,7 @@ namespace Sector7.EditorTools
                 {
                     float ang = i * (360f / 12f) * Mathf.Deg2Rad;
                     Vector3 cPos = new Vector3(Mathf.Cos(ang) * rad, yLvl, Mathf.Sin(ang) * rad);
-                    var coil = Cube($"Toroid_{r}_Coil_{i}", toroidGrp.transform, cPos, new Vector3(0.18f, 0.15f, 0.18f), hazardMat, false);
+                    var coil = Cube($"Toroid_{r}_Coil_{i}", toroidGrp.transform, cPos, new Vector3(0.18f, 0.15f, 0.18f), copperMat, false);
                     coil.transform.localEulerAngles = new Vector3(0f, -i * 30f, 0f);
                 }
 
@@ -2494,8 +2647,8 @@ namespace Sector7.EditorTools
             railGrp.transform.SetParent(parent, false);
             var t = railGrp.transform;
 
-            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
+            var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
 
             // Handrail segments placed along the 4 corners:
             // Top rail at y = 1.05m, mid rail at y = 0.55m, yellow kick-plate at y = 0.08m
@@ -2518,7 +2671,7 @@ namespace Sector7.EditorTools
                 // Arm along X toward gate
                 Pipe($"Rail_Top_X_{c}", t, new Vector3(sx * 2.3f, 1.05f, sz * 2.3f), new Vector3(sx * 1.2f, 1.05f, sz * 2.3f), 0.045f, wallMat, true);
                 Pipe($"Rail_Mid_X_{c}", t, new Vector3(sx * 2.3f, 0.55f, sz * 2.3f), new Vector3(sx * 1.2f, 0.55f, sz * 2.3f), 0.035f, wallMat, false);
-                Cube($"KickPlate_X_{c}", t, new Vector3(sx * 1.75f, 0.08f, sz * 2.3f), new Vector3(1.1f, 0.14f, 0.03f), hazardMat, false);
+                Cube($"KickPlate_X_{c}", t, new Vector3(sx * 1.75f, 0.08f, sz * 2.3f), new Vector3(1.1f, 0.14f, 0.03f), hazardYellowMat, false);
 
                 // End post along X
                 Pipe($"Rail_Post_XEnd_{c}", t, new Vector3(sx * 1.2f, 0.02f, sz * 2.3f), new Vector3(sx * 1.2f, 1.1f, sz * 2.3f), 0.05f, wallMat, true);
@@ -2526,7 +2679,7 @@ namespace Sector7.EditorTools
                 // Arm along Z toward gate
                 Pipe($"Rail_Top_Z_{c}", t, new Vector3(sx * 2.3f, 1.05f, sz * 2.3f), new Vector3(sx * 2.3f, 1.05f, sz * 1.2f), 0.045f, wallMat, true);
                 Pipe($"Rail_Mid_Z_{c}", t, new Vector3(sx * 2.3f, 0.55f, sz * 2.3f), new Vector3(sx * 2.3f, 0.55f, sz * 1.2f), 0.035f, wallMat, false);
-                Cube($"KickPlate_Z_{c}", t, new Vector3(sx * 2.3f, 0.08f, sz * 1.75f), new Vector3(0.03f, 0.14f, 1.1f), hazardMat, false);
+                Cube($"KickPlate_Z_{c}", t, new Vector3(sx * 2.3f, 0.08f, sz * 1.75f), new Vector3(0.03f, 0.14f, 1.1f), hazardYellowMat, false);
 
                 // End post along Z
                 Pipe($"Rail_Post_ZEnd_{c}", t, new Vector3(sx * 2.3f, 0.02f, sz * 1.2f), new Vector3(sx * 2.3f, 1.1f, sz * 1.2f), 0.05f, wallMat, true);
@@ -2543,11 +2696,15 @@ namespace Sector7.EditorTools
             grp.transform.localPosition = new Vector3(0f, 0f, -12.5f);
             var t = grp.transform;
 
-            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
-            var bioMat    = "Assets/Materials/Mat_Biohazard_Sign.mat";
-            var greenMat  = "Assets/Materials/Mat_LED_Green.mat";
-            var screenMat = "Assets/Materials/Mat_Computer_Screen.mat";
+            var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
+            var hazardMat       = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var bioMat          = "Assets/Materials/Mat_Biohazard_Sign.mat";
+            var greenMat        = "Assets/Materials/Mat_LED_Green.mat";
+            var screenMat       = "Assets/Materials/Mat_Computer_Screen.mat";
+            var brassMat        = "Assets/Materials/Mat_Brass_PBR.mat";
+            var chromeMat       = "Assets/Materials/Mat_Chrome_PBR.mat";
+            var dialMat         = "Assets/Materials/Mat_GaugeDial_PBR.mat";
+            var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
 
             // 1. Wall Decontamination Shower Heads
             // Unit 1: East wall at local (3.42f, 2.6f, 0f)
@@ -2576,9 +2733,10 @@ namespace Sector7.EditorTools
                 Cube($"Tank_SightGlass_{k}", tk.transform, new Vector3(0f, 0f, 0.52f),
                      new Vector3(0.08f, 0.70f, 0.04f), greenMat, false);
 
-                // Pressure relief valve & gauge on top
-                Cylinder($"Tank_PRV_{k}", tk.transform, new Vector3(0f, 0.65f, 0f), Vector3.zero, new Vector3(0.08f, 0.12f, 0.08f), hazardMat, false);
-                Cylinder($"Tank_Gauge_{k}", tk.transform, new Vector3(0.12f, 0.65f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.10f, 0.02f, 0.10f), screenMat, false);
+                // Pressure relief valve & gauge on top (machined brass & polished chrome)
+                Cylinder($"Tank_PRV_{k}", tk.transform, new Vector3(0f, 0.65f, 0f), Vector3.zero, new Vector3(0.08f, 0.12f, 0.08f), brassMat, false);
+                Cylinder($"Tank_Gauge_Rim_{k}", tk.transform, new Vector3(0.12f, 0.65f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.105f, 0.018f, 0.105f), chromeMat, false);
+                Cylinder($"Tank_Gauge_{k}", tk.transform, new Vector3(0.125f, 0.65f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.09f, 0.02f, 0.09f), dialMat, false);
 
                 CreatePlacard(tk.transform, $"Tank_BioPlacard_{k}", new Vector3(0f, 0.25f, 0.52f), Vector3.zero,
                               new Vector2(0.40f, 0.20f), "BIO-NEUTRALIZER 07\nCORROSIVE - CLASS 8", Color.black, bioMat);
@@ -2593,7 +2751,7 @@ namespace Sector7.EditorTools
             binGo.transform.localPosition    = new Vector3(2.8f, 0.45f, 1.8f);
             binGo.transform.localEulerAngles = new Vector3(0f, -90f, 0f);
 
-            Cube("Bin_Body", binGo.transform, Vector3.zero, new Vector3(0.50f, 0.85f, 0.45f), hazardMat, true);
+            Cube("Bin_Body", binGo.transform, Vector3.zero, new Vector3(0.50f, 0.85f, 0.45f), hazardYellowMat, true);
             Cube("Bin_Lid",  binGo.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.54f, 0.08f, 0.49f), bioMat, false);
             Cube("Bin_FootPedal", binGo.transform, new Vector3(0f, -0.40f, 0.26f), new Vector3(0.20f, 0.04f, 0.10f), wallMat, false);
 
@@ -2615,10 +2773,10 @@ namespace Sector7.EditorTools
 
                 Pipe($"Purge_Ring_Seg_{i}", pManifold.transform, pA, pB, 0.05f, wallMat, false);
 
-                // Downward angled atomizing spray nozzle
+                // Downward angled atomizing spray nozzle (golden brass)
                 Cylinder($"Purge_Nozzle_{i}", pManifold.transform, pA,
                          new Vector3(45f, -i * 45f, 0f),
-                         new Vector3(0.04f, 0.08f, 0.04f), hazardMat, false);
+                         new Vector3(0.04f, 0.08f, 0.04f), brassMat, false);
             }
 
             // Feeder risers connecting ring to ceiling
@@ -2633,8 +2791,10 @@ namespace Sector7.EditorTools
             go.transform.localPosition    = pos;
             go.transform.localEulerAngles = rot;
 
-            var wallMat   = "Assets/Materials/Mat_Metal_Wall.mat";
-            var hazardMat = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var wallMat         = "Assets/Materials/Mat_Metal_Wall.mat";
+            var hazardMat       = "Assets/Materials/Mat_Hazard_Stripes.mat";
+            var hazardYellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+            var chromeMat       = "Assets/Materials/Mat_Chrome_PBR.mat";
 
             // Wall mounting flange
             Cube("Shower_WallFlange", go.transform, Vector3.zero, new Vector3(0.18f, 0.18f, 0.03f), wallMat, false);
@@ -2642,12 +2802,12 @@ namespace Sector7.EditorTools
             // Overhead pipe arm extending out 0.65m
             Pipe("Shower_Arm", go.transform, new Vector3(0f, 0f, 0.02f), new Vector3(0f, 0f, 0.65f), 0.045f, wallMat, false);
 
-            // Perforated deluge shower head pointing downward
-            Cylinder("Shower_Head", go.transform, new Vector3(0f, -0.06f, 0.65f), Vector3.zero, new Vector3(0.30f, 0.04f, 0.30f), hazardMat, false);
+            // Perforated deluge shower head pointing downward (Hazard Yellow)
+            Cylinder("Shower_Head", go.transform, new Vector3(0f, -0.06f, 0.65f), Vector3.zero, new Vector3(0.30f, 0.04f, 0.30f), hazardYellowMat, false);
 
-            // Emergency pull-rod handle
-            Pipe("Shower_PullRod", go.transform, new Vector3(0.12f, 0f, 0.45f), new Vector3(0.12f, -1.0f, 0.45f), 0.015f, wallMat, false);
-            Cylinder("Shower_PullRing", go.transform, new Vector3(0.12f, -1.02f, 0.45f), new Vector3(90f, 0f, 0f), new Vector3(0.10f, 0.015f, 0.10f), hazardMat, false);
+            // Emergency pull-rod handle (Polished Chrome)
+            Pipe("Shower_PullRod", go.transform, new Vector3(0.12f, 0f, 0.45f), new Vector3(0.12f, -1.0f, 0.45f), 0.015f, chromeMat, false);
+            Cylinder("Shower_PullRing", go.transform, new Vector3(0.12f, -1.02f, 0.45f), new Vector3(90f, 0f, 0f), new Vector3(0.10f, 0.015f, 0.10f), chromeMat, false);
 
             CreatePlacard(go.transform, "Shower_Sign", new Vector3(0f, 0.28f, 0.02f), Vector3.zero,
                           new Vector2(0.40f, 0.15f), "EMERGENCY SHOWER\nDECONTAMINATION DELUGE", Color.black, hazardMat);
@@ -2706,6 +2866,94 @@ namespace Sector7.EditorTools
             // Emergency spotlight focused on Maintenance Escape Hatch
             AddSpotlight(t, new Vector3(-2.2f, 2.6f, -13.7f), new Vector3(45f, -90f, 0f),
                          new Color(1.0f, 0.60f, 0.15f), 1.8f, 5.0f, 50f, "Spotlight_R5_EscapeHatch");
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  17. CONTACT SHADOW BASE TRIMS & GROUNDING OCCLUSION PADS
+        // ═══════════════════════════════════════════════════════════════
+        static void CreateContactShadowTrims(Transform root)
+        {
+            var grp = new GameObject("Facility_ContactShadow_Trims");
+            grp.transform.SetParent(root, false);
+            var t = grp.transform;
+
+            var rubberMat = "Assets/Materials/Mat_Industrial_Rubber.mat";
+            var powderMat = "Assets/Materials/Mat_PowderCoat_Black.mat";
+
+            // Wall perimeter base contact shadow trims (0.04m tall, 0.04m deep along wall foot)
+            // Room 1 (Security, East: x[3.5..8.5], z[-8.0..1.2])
+            Cube("ShadowTrim_R1_East",   t, new Vector3( 8.43f, 0.02f, -3.4f),  new Vector3(0.06f, 0.04f, 9.2f), rubberMat, false);
+            Cube("ShadowTrim_R1_South",  t, new Vector3( 6.0f,  0.02f, -8.03f), new Vector3(5.0f,  0.04f, 0.06f), rubberMat, false);
+            Cube("ShadowTrim_R1_North",  t, new Vector3( 6.0f,  0.02f,  1.03f), new Vector3(5.0f,  0.04f, 0.06f), rubberMat, false);
+
+            // Room 2 (Power, West: x[-8.5..-3.5], z[-8.0..1.2])
+            Cube("ShadowTrim_R2_West",   t, new Vector3(-8.43f, 0.02f, -3.4f),  new Vector3(0.06f, 0.04f, 9.2f), rubberMat, false);
+            Cube("ShadowTrim_R2_South",  t, new Vector3(-6.0f,  0.02f, -8.03f), new Vector3(5.0f,  0.04f, 0.06f), rubberMat, false);
+            Cube("ShadowTrim_R2_North",  t, new Vector3(-6.0f,  0.02f,  1.03f), new Vector3(5.0f,  0.04f, 0.06f), rubberMat, false);
+
+            // Room 3 (Cryo-Cooling Lab, North: x[-8.5..8.5], z[1.2..8.5])
+            Cube("ShadowTrim_R3_North",  t, new Vector3( 0.0f,  0.02f,  8.43f), new Vector3(17.0f, 0.04f, 0.06f), rubberMat, false);
+            Cube("ShadowTrim_R3_East",   t, new Vector3( 8.43f, 0.02f,  4.85f), new Vector3(0.06f, 0.04f, 7.3f),  rubberMat, false);
+            Cube("ShadowTrim_R3_West",   t, new Vector3(-8.43f, 0.02f,  4.85f), new Vector3(0.06f, 0.04f, 7.3f),  rubberMat, false);
+            Cube("ShadowTrim_R3_South",  t, new Vector3( 0.0f,  0.02f,  1.37f), new Vector3(17.0f, 0.04f, 0.06f), rubberMat, false);
+
+            // Room 4 (Central Quantum Reactor Hub, Center: x[-3.5..3.5], z[-8.0..1.2])
+            Cube("ShadowTrim_R4_West",   t, new Vector3(-3.33f, 0.02f, -3.4f),  new Vector3(0.06f, 0.04f, 9.2f), rubberMat, false);
+            Cube("ShadowTrim_R4_East",   t, new Vector3( 3.33f, 0.02f, -3.4f),  new Vector3(0.06f, 0.04f, 9.2f), rubberMat, false);
+            Cube("ShadowTrim_R4_North",  t, new Vector3( 0.0f,  0.02f,  1.03f), new Vector3(7.0f,  0.04f, 0.06f), rubberMat, false);
+
+            // Room 5 (Decompression Chamber: x[-3.5..3.5], z[-16.0..-9.0])
+            Cube("ShadowTrim_R5_East",   t, new Vector3( 3.43f, 0.02f, -12.5f), new Vector3(0.06f, 0.04f, 7.0f), rubberMat, false);
+            Cube("ShadowTrim_R5_West",   t, new Vector3(-3.43f, 0.02f, -12.5f), new Vector3(0.06f, 0.04f, 7.0f), rubberMat, false);
+            Cube("ShadowTrim_R5_South",  t, new Vector3( 0.0f,  0.02f, -15.93f), new Vector3(7.0f,  0.04f, 0.06f), rubberMat, false);
+
+            // Machine contact shadow base pads (flush with floor y=0.005, giving ambient occlusion grounding)
+            Cube("ContactPad_AuxGenerator",      t, new Vector3(-6.5f, 0.005f, -3.0f), new Vector3(2.4f, 0.01f, 1.8f), powderMat, false);
+            Cube("ContactPad_Transformer",       t, new Vector3(-7.2f, 0.005f, -6.2f), new Vector3(1.6f, 0.01f, 1.4f), powderMat, false);
+            Cube("ContactPad_BatteryRacks",      t, new Vector3(-5.2f, 0.005f, -7.8f), new Vector3(2.4f, 0.01f, 0.7f), powderMat, false);
+            Cube("ContactPad_ServerRacks_E",     t, new Vector3( 7.9f, 0.005f, -6.5f), new Vector3(1.0f, 0.01f, 2.3f), powderMat, false);
+            Cube("ContactPad_ServerRacks_S",     t, new Vector3( 6.2f, 0.005f, -7.8f), new Vector3(1.0f, 0.01f, 1.0f), powderMat, false);
+            Cube("ContactPad_SecurityDesk",      t, new Vector3( 6.2f, 0.005f, -2.5f), new Vector3(1.8f, 0.01f, 1.2f), powderMat, false);
+            Cube("ContactPad_HeatExchanger",     t, new Vector3( 2.5f, 0.005f,  2.6f), new Vector3(2.0f, 0.01f, 1.5f), powderMat, false);
+            Cube("ContactPad_LaserEmitter",      t, new Vector3(-5.5f, 0.005f,  2.5f), new Vector3(1.1f, 0.01f, 1.3f), powderMat, false);
+            Cube("ContactPad_Reflector_1",       t, new Vector3(-5.5f, 0.005f,  6.2f), new Vector3(1.0f, 0.01f, 1.0f), powderMat, false);
+            Cube("ContactPad_Reflector_2",       t, new Vector3( 2.5f, 0.005f,  6.2f), new Vector3(1.0f, 0.01f, 1.0f), powderMat, false);
+            Cube("ContactPad_QuantumCore",       t, new Vector3( 0.0f, 0.005f,  0.0f), new Vector3(3.6f, 0.01f, 3.6f), powderMat, false);
+            Cube("ContactPad_ChemTanks",         t, new Vector3( 0.0f, 0.005f, -15.7f), new Vector3(4.0f, 0.01f, 1.2f), powderMat, false);
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  18. SOFT VOLUMETRIC LIGHT CONES (GOD RAYS)
+        // ═══════════════════════════════════════════════════════════════
+        static void CreateVolumetricLightCones(Transform root)
+        {
+            var grp = new GameObject("Facility_Volumetric_LightCones");
+            grp.transform.SetParent(root, false);
+            var t = grp.transform;
+
+            // 1. Central Quantum Core Spotlight God Ray (Room 4)
+            // Shining straight down from y=5.0m at (0, 5.0, -0.5) to core pedestal at y=0.5m
+            CreateVolumetricLightCone(t, "GodRay_QuantumCore",
+                new Vector3(0f, 5.0f, -0.5f), new Vector3(90f, 0f, 0f),
+                new Color(0.60f, 0.95f, 1.0f), 4.8f, 42f, 1.3f);
+
+            // 2. Blast Door High Floodlight God Ray (Room 4)
+            // Angled beam highlighting Zone A Blast Door from (0, 4.6, -6.2) to (0, 1.8, -8.0)
+            CreateVolumetricLightCone(t, "GodRay_BlastDoor",
+                new Vector3(0f, 4.6f, -6.2f), new Vector3(55f, 180f, 0f),
+                new Color(1.0f, 0.85f, 0.65f), 3.5f, 50f, 1.0f);
+
+            // 3. Laser Emitter Unit God Ray (Room 3)
+            // Cold atmospheric beam highlighting laser emitter unit from (-5.5, 3.6, 2.5)
+            CreateVolumetricLightCone(t, "GodRay_LaserEmitter",
+                new Vector3(-5.5f, 3.6f, 2.5f), new Vector3(70f, 0f, 0f),
+                new Color(0.45f, 0.90f, 1.0f), 3.6f, 45f, 1.2f);
+
+            // 4. Coolant Heat Exchanger God Ray (Room 3)
+            // Frosted blue volumetric beam over coolant heat exchanger from (2.5, 3.6, 2.6)
+            CreateVolumetricLightCone(t, "GodRay_HeatExchanger",
+                new Vector3(2.5f, 3.6f, 2.6f), new Vector3(70f, 0f, 0f),
+                new Color(0.35f, 0.85f, 1.0f), 3.6f, 50f, 1.1f);
         }
 
         // ═══════════════════════════════════════════════════════════════

@@ -492,13 +492,14 @@ namespace Sector7.EditorTools
             string[] matFiles = Directory.GetFiles("Assets/Materials", "Mat_*.mat").OrderBy(p => p).ToArray();
             string[] texFiles = Directory.GetFiles("Assets/Textures", "Tex_*.png").OrderBy(p => p).ToArray();
 
-            // Top 2 rows (7 per row): 14 Materials on spheres
+            // Materials on spheres (8 per row, up to 3 rows)
+            int matCols = 8;
             for (int i = 0; i < matFiles.Length; i++)
             {
-                int row = i / 7;
-                int col = i % 7;
-                float x = (col - 3f) * 2.2f;
-                float y = 7.2f - row * 2.1f;
+                int row = i / matCols;
+                int col = i % matCols;
+                float x = (col - (matCols - 1) * 0.5f) * 2.1f;
+                float y = 8.6f - row * 2.0f;
 
                 var sp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 sp.transform.SetParent(stage.transform, false);
@@ -508,16 +509,17 @@ namespace Sector7.EditorTools
                 if (m != null) sp.GetComponent<MeshRenderer>().sharedMaterial = m;
 
                 string shortName = Path.GetFileNameWithoutExtension(matFiles[i]).Replace("Mat_", "");
-                CreateLabel(stage.transform, shortName, new Vector3(x, y - 0.9f, -0.1f), 0.05f);
+                CreateLabel(stage.transform, shortName, new Vector3(x, y - 0.85f, -0.1f), 0.045f);
             }
 
-            // Bottom 2 rows (5 + 4): 9 Textures on quads
+            // Textures on quads
+            int texCols = 6;
             for (int i = 0; i < texFiles.Length; i++)
             {
-                int row = i / 5;
-                int col = i % 5;
-                float x = (col - 2f) * 2.8f;
-                float y = 3.1f - row * 2.1f;
+                int row = i / texCols;
+                int col = i % texCols;
+                float x = (col - (texCols - 1) * 0.5f) * 2.6f;
+                float y = 2.4f - row * 2.1f;
 
                 var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 q.transform.SetParent(stage.transform, false);
@@ -532,7 +534,7 @@ namespace Sector7.EditorTools
                 CreateLabel(stage.transform, shortName, new Vector3(x, y - 1.0f, -0.1f), 0.05f);
             }
 
-            Camera cam = CreateTempCamera(origin + new Vector3(0f, 4.2f, -13.5f), origin + new Vector3(0f, 4.2f, 0f), 45f);
+            Camera cam = CreateTempCamera(origin + new Vector3(0f, 4.6f, -14.5f), origin + new Vector3(0f, 4.6f, 0f), 45f);
             CaptureCameraToPng(cam, filePath);
             UnityEngine.Object.DestroyImmediate(cam.gameObject);
             UnityEngine.Object.DestroyImmediate(stage);

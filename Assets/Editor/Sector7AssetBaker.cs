@@ -159,6 +159,15 @@ namespace Sector7.EditorTools
                 float powerRise = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(60f, 240f, t / dur) * t);
                 return (spark + powerRise) * decay * 0.7f;
             }, 113);
+
+            SaveWavFile($"{AUDIO_DIR}/CRT_Hum.wav", 2.0f, 22050, (t, dur, rng) =>
+            {
+                float flyback = Mathf.Sin(2f * Mathf.PI * 15625f * t) * 0.08f;
+                float hum60 = Mathf.Sin(2f * Mathf.PI * 60f * t) * 0.16f;
+                float hum120 = Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.08f;
+                float hiss = ((float)rng.NextDouble() * 2f - 1f) * 0.015f;
+                return flyback + hum60 + hum120 + hiss;
+            }, 114);
         }
 
         private static void SaveWavFile(string path, float duration, int sampleRate, Func<float, float, System.Random, float> sampleFunc, int seed)
@@ -763,47 +772,71 @@ namespace Sector7.EditorTools
         private static void BakeComputerScreenTexture()
         {
             const int w = 1024, h = 1024;
-            Color32 bg = new Color32(0, 11, 18, 255);
-            Color32 cyan = new Color32(0, 235, 255, 255);
-            Color32 red = new Color32(235, 65, 65, 255);
+            Color32 bg = new Color32(2, 10, 6, 255);
+            Color32 green = new Color32(45, 255, 110, 255);
+            Color32 dimGreen = new Color32(22, 140, 55, 255);
+            Color32 brightGreen = new Color32(180, 255, 205, 255);
+            Color32 amber = new Color32(255, 180, 25, 255);
+            Color32 red = new Color32(255, 55, 55, 255);
 
             TextureCanvas c = new TextureCanvas(w, h, bg);
-            c.DrawRectOutline(16, 16, w - 16, h - 16, 6, cyan);
-            c.FillRect(16, 128, w - 16, 134, cyan);
-            c.DrawTextCentered(512, 56, ">> A.R.I.A TERMINAL v4.8 - SECTOR 7 <<", 4, cyan, 2);
 
-            c.DrawText(52, 172, "[CORE STATUS]: CRITICAL OVERLOAD", 4, red, 2);
-            c.DrawText(52, 236, "[HYDRAULIC BOLTS]: 3/3 ENGAGED", 4, cyan, 2);
-            c.DrawText(52, 300, "[PROTOCOL]: QUARANTINE PURGE READY", 4, red, 2);
+            // Double outer CRT phosphor bezel border
+            c.DrawRectOutline(16, 16, w - 16, h - 16, 6, dimGreen);
+            c.DrawRectOutline(24, 24, w - 24, h - 24, 2, green);
 
-            c.DrawRectOutline(56, 384, 968, 532, 6, cyan);
-            c.DrawTextCentered(512, 444, "ENTER OVERRIDE PIN: [    ]", 4, cyan, 4);
+            // Top Header: Sector 7 OS v4.2.1
+            c.DrawTextCentered(512, 46, "SECTOR 7 MAINFRAME OS v4.2.1 // SEC-84-ALPHA", 4, brightGreen, 2);
+            c.DrawTextCentered(512, 86, "SYS_TIME: 03:42:19 | POWER: AUX (480V) | CORE: ACTIVE [94.2K]", 3, dimGreen, 2);
+            c.DrawLine(32, 114, w - 32, 114, 4, green);
 
-            string[,] keys = { { "1", "2", "3" }, { "4", "5", "6" }, { "7", "8", "9" } };
-            const int bw = 148, bh = 84, gapX = 36, gapY = 24;
-            int startX = (w - (3 * bw + 2 * gapX)) / 2;
-            const int startY = 572;
-            for (int r = 0; r < 3; r++)
+            // 5 Facility Zones Real-time Telemetry
+            c.DrawText(48, 136, ">> REAL-TIME FACILITY TELEMETRY <<", 3, amber, 2);
+            c.DrawText(48, 178, "[ZONE A] CRYO LAB ....... [ 94.2 K ] FLOW: NOMINAL", 3, green, 2);
+            c.DrawText(48, 218, "[ZONE B] POWER STATION .. [ 480 V  ] FUSE: 1000V OK", 3, green, 2);
+            c.DrawText(48, 258, "[ZONE C] COOLANT ARRAY .. [ 85 PSI ] STEAM: ISOLATED", 3, green, 2);
+            c.DrawText(48, 298, "[ZONE D] SECURITY POST .. [ LOCKED ] OVERRIDE: PENDING", 3, amber, 2);
+            c.DrawText(48, 338, "[ZONE E] EVAC CHAMBER ... [ 0 PSI  ] ESCAPE: READY", 3, green, 2);
+
+            // Main Directory Menu Box
+            c.DrawRectOutline(36, 385, w - 36, 560, 4, dimGreen);
+            c.DrawTextCentered(512, 405, "── MAIN DIRECTORY ──", 3, brightGreen, 2);
+            c.DrawText(56, 450, "[1] FACILITY TELEMETRY", 3, green, 2);
+            c.DrawText(540, 450, "[3] QUARANTINE OVERRIDE", 3, amber, 2);
+            c.DrawText(56, 498, "[2] REACTOR CONTAINMENT", 3, green, 2);
+            c.DrawText(540, 498, "[4] INCIDENT LOG ARCHIVE", 3, green, 2);
+
+            // Emergency Override Block
+            c.DrawRectOutline(36, 590, w - 36, 855, 6, amber);
+            c.DrawTextCentered(512, 620, ">> ZONE D QUARANTINE BULKHEAD LOCKDOWN <<", 4, red, 2);
+            c.DrawTextCentered(512, 672, "EMERGENCY OVERRIDE PASSCODE: [ 7 4 2 9 ]", 4, brightGreen, 3);
+            c.DrawText(64, 735, "REQUISITES: [1] PIN [7429]  [2] KEYCARD  [3] THUMBPRINT", 3, amber, 2);
+            c.DrawText(64, 778, "STATUS: ENTER 4-DIGIT PIN OR ENGAGE 3D KEYPAD CONSOLE", 3, green, 2);
+            c.DrawText(64, 818, "PROMPT: AUTH_OVERRIDE_ [    ] █", 3, brightGreen, 2);
+
+            // Bottom diagnostic status bar
+            c.DrawLine(32, 880, w - 32, 880, 3, dimGreen);
+            c.DrawTextCentered(512, 908, "CONFINEMENT FIELD: 4.85T (NOMINAL) // MEMORY: 640KB BASE OK", 3, dimGreen, 2);
+            c.DrawTextCentered(512, 948, "DIRECTIVE 84-K ACTIVE // APEX DYNAMICS CENTRAL MAINFRAME", 3, dimGreen, 2);
+
+            // Realistic horizontal CRT phosphor scanlines & corner curvature falloff
+            for (int y = 0; y < h; y++)
             {
-                for (int col = 0; col < 3; col++)
-                {
-                    int x0 = startX + col * (bw + gapX);
-                    int y0 = startY + r * (bh + gapY);
-                    c.DrawRectOutline(x0, y0, x0 + bw, y0 + bh, 6, cyan);
-                    c.DrawTextCentered(x0 + bw / 2, y0 + 28, keys[r, col], 4, cyan, 4);
-                }
-            }
-            int zx = startX + bw + gapX;
-            int zy = startY + 3 * (bh + gapY);
-            c.DrawRectOutline(zx, zy, zx + bw, zy + bh, 6, cyan);
-            c.DrawTextCentered(zx + bw / 2, zy + 28, "0", 4, cyan, 4);
-
-            for (int y = 0; y < h; y += 4)
-            {
+                bool isScanlineDark = (y % 3 == 0);
+                float ny = (y - h * 0.5f) / (h * 0.5f);
                 for (int x = 0; x < w; x++)
                 {
                     Color32 px = c.GetPixelTopDown(x, y);
-                    c.SetPixelTopDown(x, y, new Color32((byte)(px.r * 0.82f), (byte)(px.g * 0.82f), (byte)(px.b * 0.82f), px.a));
+                    float nx = (x - w * 0.5f) / (w * 0.5f);
+                    float r2 = nx * nx + ny * ny;
+                    float vig = Mathf.Clamp01(1.0f - r2 * 0.28f);
+
+                    float factor = vig * (isScanlineDark ? 0.72f : 1.0f);
+                    c.SetPixelTopDown(x, y, new Color32(
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(px.r * factor), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(px.g * factor), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(px.b * factor), 0, 255),
+                        px.a));
                 }
             }
 
@@ -2398,7 +2431,8 @@ namespace Sector7.EditorTools
             ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Security Mainframe Terminal (-Z Front)");
             Vector4 darkUv = new Vector4(0.08f, 0.08f, 0.14f, 0.14f);
             Vector4 steelUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
-            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f); // Yellow sticky note & hazard accents
+            Vector4 chromeUv = new Vector4(0.70f, 0.70f, 0.95f, 0.95f);
             Vector2 d0 = new Vector2(0.08f, 0.08f), d1 = new Vector2(0.14f, 0.08f), d2 = new Vector2(0.14f, 0.14f), d3 = new Vector2(0.08f, 0.14f);
 
             // ──────────────────────────────────────────
@@ -2407,15 +2441,15 @@ namespace Sector7.EditorTools
             b.BeginObject("TerminalChassis");
 
             // 1. Heavy Workstation Console Base & Rubber Mounting Feet
-            b.AddBoxUniformUv(-0.44f, 0.00f, -0.28f, 0.44f, 0.06f, 0.28f, steelUv);
-            // Heavy corner armor bumpers on base
-            float[] bumperX = { -0.43f, 0.43f };
-            float[] bumperZ = { -0.27f, 0.27f };
+            b.AddBeveledBox(-0.46f, 0.00f, -0.30f, 0.46f, 0.065f, 0.30f, 0.008f, steelUv);
+            // Armor corner bumpers
+            float[] bumperX = { -0.45f, 0.45f };
+            float[] bumperZ = { -0.29f, 0.29f };
             foreach (float bx in bumperX)
             {
                 foreach (float bz in bumperZ)
                 {
-                    b.AddBoxUniformUv(bx - 0.025f, -0.005f, bz - 0.025f, bx + 0.025f, 0.070f, bz + 0.025f, darkUv);
+                    b.AddBeveledBox(bx - 0.025f, -0.005f, bz - 0.025f, bx + 0.025f, 0.075f, bz + 0.025f, 0.004f, darkUv);
                 }
             }
             // 4 Heavy Industrial Rubber Vibration Isolator Feet
@@ -2425,205 +2459,282 @@ namespace Sector7.EditorTools
             {
                 foreach (float fz in footZ)
                 {
-                    b.AddCylinderY(fx, fz, -0.020f, 0.00f, 0.035f, 0.035f, 12, 0f, true, true, darkUv);
+                    b.AddBeveledCylinderY(fx, fz, -0.020f, 0.00f, 0.038f, 0.004f, 16, 0f, true, true, darkUv);
                 }
             }
 
-            // 2. Sloped Keyboard Deck & Ergonomic Palm Rest Housing
+            // 2. Articulated Swivel Neck & Coiled Rubber Cabling
+            // Swivel Base Flange on Console Deck
+            b.AddBeveledCylinderY(0f, 0.08f, 0.065f, 0.115f, 0.145f, 0.008f, 20, 0f, true, true, steelUv);
+            // Swivel indexing ring with calibration detents
+            b.AddBeveledCylinderY(0f, 0.08f, 0.115f, 0.130f, 0.125f, 0.004f, 24, 0f, false, true, darkUv);
+            // Dual-Ear Swivel Neck Yoke
+            b.AddBeveledBox(-0.115f, 0.115f, 0.02f, -0.075f, 0.275f, 0.14f, 0.006f, darkUv);
+            b.AddBeveledBox( 0.075f, 0.115f, 0.02f,  0.115f, 0.275f, 0.14f, 0.006f, darkUv);
+            // Transverse Swivel Axle Pin through Yoke
+            b.AddBeveledCylinderX(0.245f, 0.08f, -0.135f, 0.135f, 0.022f, 0.003f, 16, 0f, true, true, steelUv);
+            // Knurled Friction Clamp Handwheel on axle right side
+            b.AddBeveledCylinderX(0.245f, 0.08f, 0.135f, 0.155f, 0.032f, 0.004f, 16, 0f, true, true, darkUv);
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI * 2f / 8f;
+                b.AddBeveledBox(0.135f, 0.245f + Mathf.Sin(a) * 0.028f - 0.003f, 0.08f + Mathf.Cos(a) * 0.028f - 0.003f,
+                                0.155f, 0.245f + Mathf.Sin(a) * 0.028f + 0.003f, 0.08f + Mathf.Cos(a) * 0.028f + 0.003f, 0.001f, steelUv);
+            }
+
+            // Coiled Rubber High-Voltage Cabling (Bellows boot + Helical loops behind neck)
+            for (int boot = 0; boot < 5; boot++)
+            {
+                float by = 0.14f + boot * 0.024f;
+                b.AddTorusY(0f, by, 0.08f, 0.052f, 0.009f, 16, 8);
+            }
+            b.AddCylinderY(0f, 0.08f, 0.13f, 0.27f, 0.042f, 0.042f, 12, 0f, false, false, darkUv);
+
+            // Coiled High-Voltage Cable Loop exiting base into rear of monitor
+            for (int coil = 0; coil < 7; coil++)
+            {
+                float cy = 0.14f + coil * 0.042f;
+                float cz = 0.22f + Mathf.Sin(coil * 0.45f) * 0.03f;
+                b.AddTorusY(0f, cy, cz, 0.034f, 0.007f, 16, 8);
+            }
+            b.AddBeveledCylinderY(0f, 0.22f, 0.065f, 0.085f, 0.022f, 0.002f, 12, 0f, true, true, darkUv);
+            b.AddBeveledCylinderZ(0f, 0.42f, 0.26f, 0.285f, 0.024f, 0.003f, 12, 0f, true, true, darkUv);
+
+            // 3. Ergonomic Sloped Keyboard Deck with Angled Palm Rest
             const float wk = 0.38f;
-            b.AddQuad(new Vector3(-wk, 0.06f, -0.44f), new Vector3(wk, 0.06f, -0.44f), new Vector3(wk, 0.14f, -0.14f), new Vector3(-wk, 0.14f, -0.14f),
+            b.AddQuad(new Vector3(-wk, 0.06f, -0.45f), new Vector3(wk, 0.06f, -0.45f), new Vector3(wk, 0.145f, -0.15f), new Vector3(-wk, 0.145f, -0.15f),
                 d0, d1, d2, d3, new Vector3(0f, 0.96f, -0.26f));
-            b.AddQuad(new Vector3(-wk, 0.00f, -0.44f), new Vector3(wk, 0.00f, -0.44f), new Vector3(wk, 0.06f, -0.44f), new Vector3(-wk, 0.06f, -0.44f),
+            b.AddQuad(new Vector3(-wk, 0.00f, -0.45f), new Vector3(wk, 0.00f, -0.45f), new Vector3(wk, 0.06f, -0.45f), new Vector3(-wk, 0.06f, -0.45f),
                 d0, d1, d2, d3, Vector3.back);
-            b.AddQuad(new Vector3(-wk, 0.00f, -0.14f), new Vector3(wk, 0.00f, -0.14f), new Vector3(wk, 0.00f, -0.44f), new Vector3(-wk, 0.00f, -0.44f),
+            b.AddQuad(new Vector3(-wk, 0.00f, -0.15f), new Vector3(wk, 0.00f, -0.15f), new Vector3(wk, 0.00f, -0.45f), new Vector3(-wk, 0.00f, -0.45f),
                 d0, d1, d2, d3, Vector3.down);
-            b.AddQuad(new Vector3(-wk, 0.00f, -0.44f), new Vector3(-wk, 0.06f, -0.44f), new Vector3(-wk, 0.14f, -0.14f), new Vector3(-wk, 0.00f, -0.14f),
+            b.AddQuad(new Vector3(-wk, 0.00f, -0.45f), new Vector3(-wk, 0.06f, -0.45f), new Vector3(-wk, 0.145f, -0.15f), new Vector3(-wk, 0.00f, -0.15f),
                 d0, d1, d2, d3, Vector3.left);
-            b.AddQuad(new Vector3(wk, 0.00f, -0.14f), new Vector3(wk, 0.14f, -0.14f), new Vector3(wk, 0.06f, -0.44f), new Vector3(wk, 0.00f, -0.44f),
+            b.AddQuad(new Vector3(wk, 0.00f, -0.15f), new Vector3(wk, 0.145f, -0.15f), new Vector3(wk, 0.06f, -0.45f), new Vector3(wk, 0.00f, -0.45f),
                 d0, d1, d2, d3, Vector3.right);
 
-            // Ergonomic Palm Rest Bullnose Trim Bar along front edge
-            b.AddBoxUniformUv(-0.37f, 0.06f, -0.44f, 0.37f, 0.082f, -0.39f, steelUv);
-            b.AddCylinderX(0.082f, -0.39f, -0.37f, 0.37f, 0.008f, 0.008f, 8, 0f, true, true, darkUv);
+            // Ergonomic Palm Rest with Ribbed Rubber Wrist Pad
+            b.AddBeveledBox(-0.37f, 0.06f, -0.45f, 0.37f, 0.084f, -0.395f, 0.004f, darkUv);
+            for (int rip = 0; rip < 6; rip++)
+            {
+                float rz = -0.44f + rip * 0.008f;
+                b.AddBeveledBox(-0.35f, 0.084f, rz, 0.35f, 0.087f, rz + 0.004f, 0.001f, steelUv);
+            }
 
-            // 3. Physical Sculpted Mechanical Keyboard Block with High-Profile Keycaps
-            // Recessed keyboard tray
-            b.AddBoxUniformUv(-0.34f, 0.065f, -0.38f, 0.34f, 0.082f, -0.16f, darkUv);
-            // Spacebar Keycap (Full-width stepped mechanical keycap)
-            b.AddBoxUniformUv(-0.12f, 0.084f, -0.375f, 0.12f, 0.102f, -0.340f, steelUv);
-            // Main Alphanumeric Keycap Matrix (3 rows x 9 columns)
+            // 4. 3D Mechanical Keyboard with Dished Keycaps
+            // Recessed Keyboard Switch Tray
+            b.AddBeveledBox(-0.35f, 0.065f, -0.390f, 0.35f, 0.084f, -0.165f, 0.003f, darkUv);
+
+            // Function Keys Row (F1 - F8)
+            for (int f = 0; f < 8; f++)
+            {
+                float fx = -0.30f + f * 0.052f;
+                b.AddBeveledBox(fx, 0.132f, -0.185f, fx + 0.038f, 0.148f, -0.158f, 0.002f, darkUv);
+                b.AddBeveledBox(fx + 0.004f, 0.147f, -0.181f, fx + 0.034f, 0.150f, -0.162f, 0.001f, (f == 0 || f == 7) ? hazardUv : steelUv);
+            }
+
+            // Main Alphanumeric Rows (3 rows of dished mechanical keycaps)
             for (int row = 0; row < 3; row++)
             {
-                float kz = -0.320f + row * 0.046f;
+                float kz = -0.330f + row * 0.046f;
                 float ky = 0.088f + row * 0.016f;
                 for (int col = 0; col < 8; col++)
                 {
                     float kx = -0.31f + col * 0.048f;
                     // Stepped keycap body
-                    b.AddBoxUniformUv(kx, ky, kz, kx + 0.036f, ky + 0.016f, kz + 0.036f, steelUv);
-                    // Dished top surface on keycap
-                    b.AddBoxUniformUv(kx + 0.004f, ky + 0.016f, kz + 0.004f, kx + 0.032f, ky + 0.018f, kz + 0.032f, darkUv);
+                    b.AddBeveledBox(kx, ky, kz, kx + 0.036f, ky + 0.016f, kz + 0.036f, 0.002f, darkUv);
+                    // Dished concave top surface
+                    b.AddBeveledBox(kx + 0.004f, ky + 0.016f, kz + 0.004f, kx + 0.032f, ky + 0.018f, kz + 0.032f, 0.001f, steelUv);
                 }
             }
-            // Numeric Keypad Cluster (Right side, 3 rows x 3 columns)
+
+            // Stepped Spacebar (Full-width dished mechanical keycap)
+            b.AddBeveledBox(-0.13f, 0.084f, -0.380f, 0.13f, 0.103f, -0.345f, 0.003f, steelUv);
+            b.AddBeveledBox(-0.11f, 0.103f, -0.375f, 0.11f, 0.106f, -0.350f, 0.001f, darkUv);
+
+            // Numpad / Arrow Cluster
             for (int r = 0; r < 3; r++)
             {
-                float nz = -0.320f + r * 0.046f;
+                float nz = -0.330f + r * 0.046f;
                 float ny = 0.088f + r * 0.016f;
                 for (int c = 0; c < 3; c++)
                 {
                     float nx = 0.125f + c * 0.045f;
-                    b.AddBoxUniformUv(nx, ny, nz, nx + 0.034f, ny + 0.016f, nz + 0.034f, steelUv);
-                    b.AddBoxUniformUv(nx + 0.004f, ny + 0.016f, nz + 0.004f, nx + 0.030f, ny + 0.018f, nz + 0.030f, darkUv);
+                    b.AddBeveledBox(nx, ny, nz, nx + 0.034f, ny + 0.016f, nz + 0.034f, 0.002f, darkUv);
+                    b.AddBeveledBox(nx + 0.004f, ny + 0.016f, nz + 0.004f, nx + 0.030f, ny + 0.018f, nz + 0.030f, 0.001f, (r == 2 && c == 2) ? hazardUv : steelUv);
                 }
             }
-            // Top Function Key Row (F1 to F8 keycaps)
-            for (int f = 0; f < 8; f++)
+
+            // Coiled Keyboard Wire to Mainframe
+            for (int kw = 0; kw < 4; kw++)
             {
-                float fx = -0.30f + f * 0.052f;
-                b.AddBoxUniformUv(fx, 0.130f, -0.175f, fx + 0.038f, 0.146f, -0.148f, darkUv);
+                float kx = 0.28f + kw * 0.012f;
+                b.AddTorusX(kx, 0.085f, -0.155f, 0.012f, 0.003f, 12, 6);
             }
 
-            // 4. Mainframe Console Body & Hooded Curved CRT Display Cowl
-            b.AddBoxUniformUv(-0.24f, 0.06f, -0.14f, 0.24f, 0.20f, 0.14f, darkUv);
-            b.AddBoxUniformUv(-0.43f, 0.18f, -0.05f, 0.43f, 0.74f, 0.26f, darkUv);
-            b.AddBoxUniformUv(-0.32f, 0.24f, 0.26f, 0.32f, 0.70f, 0.34f, steelUv); // Rear electronics bay
-            // Rear chassis stamped ventilation louvers
+            // 5. Magnetic Tape Drive / Disk Bay (Right Console Deck)
+            b.AddBeveledBox(0.24f, 0.065f, -0.05f, 0.44f, 0.18f, 0.25f, 0.006f, steelUv);
+            // Dual 8-inch disk drive mouth slots
+            b.AddBeveledBox(0.26f, 0.125f, 0.02f, 0.42f, 0.140f, 0.22f, 0.002f, darkUv);
+            b.AddBeveledBox(0.26f, 0.085f, 0.02f, 0.42f, 0.100f, 0.22f, 0.002f, darkUv);
+            // Drive Latch Handles
+            b.AddBeveledCylinderX(0.133f, 0.12f, 0.38f, 0.42f, 0.006f, 0.001f, 8, 0f, true, true, darkUv);
+            b.AddBeveledCylinderX(0.093f, 0.12f, 0.38f, 0.42f, 0.006f, 0.001f, 8, 0f, true, true, darkUv);
+            // Drive Activity LEDs
+            float[] dLedZ = { 0.04f, 0.08f, 0.14f, 0.18f };
+            for (int dl = 0; dl < 4; dl++)
+            {
+                Vector4 ledCol = (dl == 0) ? hazardUv : ((dl == 1) ? steelUv : ((dl == 2) ? darkUv : hazardUv));
+                b.AddBeveledCylinderY(0.435f, dLedZ[dl], 0.180f, 0.190f, 0.006f, 0.001f, 8, 0f, false, true, ledCol);
+            }
+
+            // Stamped Metal Asset Tag Plate (Left Console Wing)
+            b.AddBeveledBox(-0.43f, 0.065f, 0.04f, -0.27f, 0.072f, 0.16f, 0.001f, chromeUv);
+            // 4 Corner Mounting Rivets on Asset Tag
+            float[] rvx = { -0.42f, -0.28f };
+            float[] rvz = { 0.055f, 0.145f };
+            foreach (float rx in rvx)
+            {
+                foreach (float rz in rvz)
+                {
+                    b.AddBeveledCylinderY(rx, rz, 0.070f, 0.076f, 0.004f, 0.001f, 8, 0f, false, true, darkUv);
+                }
+            }
+
+            // 6. Articulated CRT Monitor Housing & Deep Hooded Visor
+            // Main CRT Housing on Swivel Neck
+            b.AddBeveledBox(-0.43f, 0.18f, -0.05f, 0.43f, 0.74f, 0.26f, 0.012f, darkUv);
+            b.AddBeveledBox(-0.32f, 0.24f, 0.26f, 0.32f, 0.70f, 0.34f, 0.008f, steelUv); // Electron gun rear bay
+            // Rear Stamped Ventilation Louvers
             for (int v = 0; v < 5; v++)
             {
                 float vy = 0.32f + v * 0.075f;
-                b.AddBoxUniformUv(-0.26f, vy, 0.34f, 0.26f, vy + 0.035f, 0.355f, darkUv);
+                b.AddBeveledBox(-0.26f, vy, 0.34f, 0.26f, vy + 0.035f, 0.355f, 0.002f, darkUv);
             }
 
-            // Deep Hooded Anti-Glare Sunshade Visor Cowl over Primary CRT Display:
-            // Top hood overhang projecting forward to z = -0.24m
-            b.AddBoxUniformUv(-0.44f, 0.72f, -0.24f, 0.44f, 0.76f, 0.10f, steelUv);
+            // Deep Hooded Anti-Glare Sunshade Visor Cowl:
+            // Top hood overhang projecting forward to z = -0.28m
+            b.AddBeveledBox(-0.44f, 0.72f, -0.28f, 0.44f, 0.76f, 0.10f, 0.006f, steelUv);
             // Left & Right Angled Visor Side Wings shielding CRT
-            Vector2 vwTop = new Vector2(0.74f, -0.24f);
-            Vector2 vwBot = new Vector2(0.20f, -0.18f);
+            Vector2 vwTop = new Vector2(0.74f, -0.28f);
+            Vector2 vwBot = new Vector2(0.20f, -0.19f);
             Vector2 vwBack = new Vector2(0.74f, -0.05f);
             b.AddExtrudedTriangleX(vwTop, vwBot, vwBack, -0.44f, -0.41f);
             b.AddExtrudedTriangleX(vwTop, vwBot, vwBack, 0.41f, 0.44f);
-            // Protective rubberized cowl edge trim along top visor lip
-            b.AddCylinderX(0.74f, -0.24f, -0.45f, 0.45f, 0.012f, 0.012f, 8, 0f, true, true, darkUv);
+            // Protective Rubberized Cowl Edge Trim along top visor lip
+            b.AddCylinderX(0.74f, -0.28f, -0.45f, 0.45f, 0.012f, 0.012f, 8, 0f, true, true, darkUv);
 
-            // Primary Screen Sloped Bezel Bars
+            // CRT Screen Bezel Perimeter Frame
             AddSlopedTerminalBezelBar(b, -0.42f, 0.42f, 0.18f, 0.24f, d0);
             AddSlopedTerminalBezelBar(b, -0.42f, 0.42f, 0.66f, 0.72f, d0);
             AddSlopedTerminalBezelBar(b, -0.42f, -0.35f, 0.24f, 0.66f, d0);
             AddSlopedTerminalBezelBar(b, 0.35f, 0.42f, 0.24f, 0.66f, d0);
 
-            // CRT Screen Bezel Control Knobs (Brightness, Contrast, Degauss)
-            b.AddCylinderZ(-0.25f, 0.205f, -0.19f, -0.175f, 0.014f, 0.014f, 10, 0f, true, true, steelUv); // Brightness
-            b.AddCylinderZ(-0.18f, 0.205f, -0.19f, -0.175f, 0.014f, 0.014f, 10, 0f, true, true, steelUv); // Contrast
-            b.AddCylinderZ(-0.11f, 0.205f, -0.19f, -0.178f, 0.012f, 0.012f, 8, 0f, true, true, hazardUv); // Degauss button
+            // CRT Chin Controls:
+            // Knurled Brightness dial
+            b.AddBeveledCylinderZ(-0.24f, 0.205f, -0.19f, -0.168f, 0.016f, 0.003f, 16, 0f, true, true, steelUv);
+            // Knurled Contrast dial
+            b.AddBeveledCylinderZ(-0.16f, 0.205f, -0.19f, -0.168f, 0.016f, 0.003f, 16, 0f, true, true, steelUv);
+            // Degauss Push-Button (Red/Hazard push button with bezel collar)
+            b.AddBeveledCylinderZ(-0.08f, 0.205f, -0.19f, -0.182f, 0.015f, 0.002f, 12, 0f, true, true, darkUv);
+            b.AddBeveledCylinderZ(-0.08f, 0.205f, -0.182f, -0.170f, 0.011f, 0.002f, 10, 0f, false, true, hazardUv);
+            // Illuminated Power Toggle Switch with Indicator Lens
+            b.AddBeveledCylinderZ(0.24f, 0.205f, -0.19f, -0.180f, 0.014f, 0.002f, 12, 0f, true, true, darkUv);
+            b.AddCylinderZ(0.24f, 0.205f, -0.180f, -0.155f, 0.005f, 0.005f, 8, 0f, true, true, steelUv);
+            b.AddBeveledCylinderZ(0.28f, 0.205f, -0.19f, -0.178f, 0.008f, 0.002f, 8, 0f, true, true, hazardUv); // Power LED
 
-            // 5. Angled Dual-Display Monitor Housing (Secondary Upper Auxiliary Display)
-            b.AddBoxUniformUv(-0.38f, 0.76f, -0.04f, 0.38f, 0.94f, 0.20f, steelUv);
-            b.AddBoxUniformUv(-0.34f, 0.79f, -0.06f, 0.34f, 0.91f, -0.03f, darkUv); // Secondary screen face
-            // Secondary display status LED bar array (4 mini indicator lights)
-            float[] sLedX = { -0.24f, -0.14f, 0.14f, 0.24f };
-            foreach (float slx in sLedX)
-            {
-                b.AddCylinderZ(slx, 0.92f, -0.065f, -0.045f, 0.012f, 0.012f, 8, 0f, true, true, steelUv);
-            }
-            // Sunshade anti-glare visor hood over secondary display
-            b.AddBoxUniformUv(-0.39f, 0.93f, -0.10f, 0.39f, 0.955f, 0.21f, steelUv);
+            // 7. Yellow Sticky Note Pinned to Bezel ("EMERGENCY CODE: 7429")
+            b.AddBeveledBox(0.22f, 0.67f, -0.210f, 0.33f, 0.74f, -0.205f, 0.001f, hazardUv);
+            b.AddQuad(new Vector3(0.22f, 0.67f, -0.210f), new Vector3(0.25f, 0.67f, -0.210f),
+                      new Vector3(0.22f, 0.70f, -0.210f), new Vector3(0.22f, 0.67f, -0.220f),
+                      d0, d1, d2, d3, Vector3.back);
 
-            // 6. Motorized Keycard Intake Slot with Dual Guide Rollers (Right Wing)
-            b.AddBoxUniformUv(0.36f, 0.20f, -0.24f, 0.45f, 0.54f, -0.07f, steelUv); // Reader housing
-            b.AddBoxUniformUv(0.37f, 0.22f, -0.25f, 0.44f, 0.52f, -0.21f, darkUv);  // Faceplate
-            // Precision keycard intake slot throat
+            // 8. Motorized Keycard Reader Slot (Right Wing)
+            b.AddBeveledBox(0.36f, 0.20f, -0.24f, 0.45f, 0.54f, -0.07f, 0.005f, steelUv);
+            b.AddBeveledBox(0.37f, 0.22f, -0.25f, 0.44f, 0.52f, -0.21f, 0.003f, darkUv);
             b.AddBoxUniformUv(0.392f, 0.24f, -0.26f, 0.418f, 0.50f, -0.12f, darkUv);
-            // Chamfered card intake entry / exit guide funnel ramps
-            b.AddBoxUniformUv(0.380f, 0.49f, -0.25f, 0.430f, 0.52f, -0.20f, steelUv);
-            b.AddBoxUniformUv(0.380f, 0.22f, -0.25f, 0.430f, 0.25f, -0.20f, steelUv);
+            b.AddBeveledCylinderY(0.405f, -0.18f, 0.38f, 0.46f, 0.014f, 0.002f, 10, 0f, true, true, darkUv);
+            b.AddBeveledCylinderY(0.405f, -0.18f, 0.28f, 0.36f, 0.014f, 0.002f, 10, 0f, true, true, darkUv);
 
-            // Dual Knurled Rubber Guide Pinch-Rollers visible inside the throat
-            // Upper Drive Roller
-            b.AddCylinderY(0.405f, -0.18f, 0.38f, 0.46f, 0.014f, 0.014f, 10, 0f, true, true, darkUv);
-            for (int rk = 0; rk < 3; rk++)
-            {
-                float rky = 0.395f + rk * 0.025f;
-                b.AddCylinderY(0.405f, -0.18f, rky - 0.003f, rky + 0.003f, 0.016f, 0.016f, 8, 0f, true, true, steelUv);
-            }
-            // Lower Idler Pinch Roller
-            b.AddCylinderY(0.405f, -0.18f, 0.28f, 0.36f, 0.014f, 0.014f, 10, 0f, true, true, darkUv);
-            for (int rk = 0; rk < 3; rk++)
-            {
-                float rky = 0.295f + rk * 0.025f;
-                b.AddCylinderY(0.405f, -0.18f, rky - 0.003f, rky + 0.003f, 0.016f, 0.016f, 8, 0f, true, true, steelUv);
-            }
-            // Internal card receiver track bed rails
-            b.AddBoxUniformUv(0.395f, 0.26f, -0.18f, 0.415f, 0.48f, -0.14f, steelUv);
-            // Swipe / Intake Reader Dual Status LED Bar (Green/Red indicator at top)
-            b.AddCylinderZ(0.405f, 0.53f, -0.23f, -0.20f, 0.014f, 0.014f, 8, 0f, true, true, steelUv);
-            b.AddBoxUniformUv(0.390f, 0.525f, -0.24f, 0.420f, 0.535f, -0.22f, hazardUv);
-
-            // 7. Dedicated Industrial Emergency Switch Housing & Toggle Station
-            // Raised emergency switch housing block on console deck
+            // 9. Dedicated Emergency Switch Housing & Toggle Station
             const float eswX = 0.28f, eswZ = -0.34f, eswY = 0.09f;
-            b.AddBoxUniformUv(eswX - 0.045f, eswY, eswZ - 0.045f, eswX + 0.045f, eswY + 0.035f, eswZ + 0.045f, darkUv);
-            // Yellow hazard caution border plate around switch
-            b.AddBoxUniformUv(eswX - 0.050f, eswY + 0.035f, eswZ - 0.050f, eswX + 0.050f, eswY + 0.038f, eswZ + 0.050f, hazardUv);
-
-            // Hinged Protective Red/Yellow Flip-Cover Guard ("Missile Switch" Cover)
-            b.AddBoxUniformUv(eswX - 0.028f, eswY + 0.038f, eswZ - 0.032f, eswX + 0.028f, eswY + 0.075f, eswZ + 0.032f, hazardUv);
-            // Hinge pivot boss & finger lift tab
-            b.AddCylinderX(eswY + 0.042f, eswZ + 0.032f, eswX - 0.032f, eswX + 0.032f, 0.007f, 0.007f, 6, 0f, true, true, steelUv);
-            b.AddBoxUniformUv(eswX - 0.015f, eswY + 0.075f, eswZ - 0.036f, eswX + 0.015f, eswY + 0.082f, eswZ - 0.028f, steelUv); // Finger tab
-
-            // Heavy Mechanical Bat-Handle Toggle Switch Lever (protruding up from housing)
+            b.AddBeveledBox(eswX - 0.045f, eswY, eswZ - 0.045f, eswX + 0.045f, eswY + 0.035f, eswZ + 0.045f, 0.003f, darkUv);
+            b.AddBeveledBox(eswX - 0.050f, eswY + 0.035f, eswZ - 0.050f, eswX + 0.050f, eswY + 0.038f, eswZ + 0.050f, 0.002f, hazardUv);
+            b.AddBeveledBox(eswX - 0.028f, eswY + 0.038f, eswZ - 0.032f, eswX + 0.028f, eswY + 0.075f, eswZ + 0.032f, 0.002f, hazardUv);
             b.AddCylinderY(eswX, eswZ, eswY + 0.038f, eswY + 0.072f, 0.006f, 0.006f, 8, 0f, true, true, steelUv);
-            b.AddCylinderY(eswX, eswZ, eswY + 0.072f, eswY + 0.084f, 0.010f, 0.007f, 8, 0f, true, true, steelUv); // Teardrop tip
+            b.AddCylinderY(eswX, eswZ, eswY + 0.072f, eswY + 0.084f, 0.010f, 0.007f, 8, 0f, true, true, steelUv);
 
-            // Keyed Lockout Switch with Brass Lock Cylinder
-            b.AddCylinderY(eswX - 0.065f, eswZ, eswY, eswY + 0.025f, 0.016f, 0.016f, 8, 0f, true, true, steelUv);
-            b.AddCylinderY(eswX - 0.065f, eswZ, eswY + 0.025f, eswY + 0.032f, 0.012f, 0.012f, 6, 0f, true, true, darkUv);
-            b.AddBoxUniformUv(eswX - 0.072f, eswY + 0.032f, eswZ - 0.003f, eswX - 0.058f, eswY + 0.048f, eswZ + 0.003f, steelUv); // Key bow
-
-            // Biometric Optical Thumbprint Scanner Prism
-            b.AddBoxUniformUv(-0.34f, 0.08f, -0.36f, -0.28f, 0.10f, -0.30f, steelUv);
-            b.AddBoxUniformUv(-0.33f, 0.09f, -0.35f, -0.29f, 0.105f, -0.31f, darkUv);
-
-            // 8. Side Tool Clips, Technician Stylus & Rear I/O Array
-            // Left Wing Tool Clips (x = -0.42 to -0.46)
-            b.AddBoxUniformUv(-0.46f, 0.30f, 0.02f, -0.42f, 0.34f, 0.12f, steelUv);
-            b.AddBoxUniformUv(-0.46f, 0.46f, 0.02f, -0.42f, 0.50f, 0.12f, steelUv);
-            b.AddCylinderZ(-0.44f, 0.32f, 0.03f, 0.11f, 0.018f, 0.018f, 8, 0f, true, true, steelUv);
-            b.AddCylinderZ(-0.44f, 0.48f, 0.03f, 0.11f, 0.018f, 0.018f, 8, 0f, true, true, steelUv);
-            // Heavy Diagnostic Probe Tool / Stylus docked in clips
-            b.AddCylinderY(-0.44f, 0.07f, 0.25f, 0.55f, 0.012f, 0.012f, 10, 0f, true, true, steelUv);
-            b.AddCylinderY(-0.44f, 0.07f, 0.53f, 0.56f, 0.018f, 0.018f, 8, 0f, true, true, darkUv);
-            // Stylus coiled wire tether
-            b.AddCylinderY(-0.44f, 0.10f, 0.20f, 0.25f, 0.006f, 0.006f, 6, 0f, true, true, darkUv);
-
-            // Rear panel I/O connector array
-            b.AddBoxUniformUv(-0.16f, 0.28f, 0.34f, -0.06f, 0.32f, 0.355f, steelUv);
-            b.AddCylinderZ(0.02f, 0.30f, 0.34f, 0.365f, 0.010f, 0.010f, 8, 0f, true, true, steelUv);
-            b.AddCylinderZ(0.12f, 0.28f, 0.34f, 0.360f, 0.012f, 0.012f, 6, 0f, true, true, steelUv);
+            // Biometric Thumbprint Scanner Platen
+            b.AddBeveledBox(-0.34f, 0.08f, -0.36f, -0.28f, 0.10f, -0.30f, 0.002f, steelUv);
+            b.AddBeveledBox(-0.33f, 0.09f, -0.35f, -0.29f, 0.105f, -0.31f, 0.001f, darkUv);
 
             // ──────────────────────────────────────────
-            // Object 2: Terminal Screen (Primary Display Quad for Video Overlay)
+            // Object 2: TerminalScreen (Convex Curved CRT Glass Face)
             // ──────────────────────────────────────────
             b.BeginObject("TerminalScreen");
-            const float sx = 0.35f, sy0 = 0.24f, sy1 = 0.66f, szBack = -0.02f;
-            float sz0 = TerminalFrontZ(sy0) + 0.012f;
-            float sz1 = TerminalFrontZ(sy1) + 0.012f;
-            Vector3 fn = new Vector3(0f, 0.12f, -0.54f).normalized;
+            const float sx = 0.35f, sy0 = 0.24f, sy1 = 0.66f;
+            const int gridX = 8, gridY = 8;
+            Vector3[,] gridVerts = new Vector3[gridX + 1, gridY + 1];
+            Vector2[,] gridUvs = new Vector2[gridX + 1, gridY + 1];
+            Vector3[,] gridNormals = new Vector3[gridX + 1, gridY + 1];
 
-            b.AddQuad(new Vector3(sx, sy0, sz0), new Vector3(-sx, sy0, sz0), new Vector3(-sx, sy1, sz1), new Vector3(sx, sy1, sz1),
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f), fn);
+            for (int gy = 0; gy <= gridY; gy++)
+            {
+                float v = (float)gy / gridY;
+                float y = Mathf.Lerp(sy0, sy1, v);
+                float baseZ = TerminalFrontZ(y) + 0.012f;
+                float nyNorm = (v - 0.5f) * 2f;
+
+                for (int gx = 0; gx <= gridX; gx++)
+                {
+                    float u = (float)gx / gridX;
+                    float x = Mathf.Lerp(-sx, sx, u);
+                    float nxNorm = (u - 0.5f) * 2f;
+
+                    // Authentic convex CRT bulbous screen curvature (bulges forward by 18mm at center)
+                    float bulge = (1.0f - Mathf.Clamp01(nxNorm * nxNorm * 0.65f + nyNorm * nyNorm * 0.55f)) * 0.018f;
+                    float z = baseZ - bulge;
+
+                    gridVerts[gx, gy] = new Vector3(x, y, z);
+                    gridUvs[gx, gy] = new Vector2(u, v);
+                    gridNormals[gx, gy] = Vector3.Normalize(new Vector3(-nxNorm * 0.35f, -nyNorm * 0.25f, -1.0f));
+                }
+            }
+
+            // Build smooth curved grid quads
+            for (int gy = 0; gy < gridY; gy++)
+            {
+                for (int gx = 0; gx < gridX; gx++)
+                {
+                    Vector3 p00 = gridVerts[gx, gy];
+                    Vector3 p10 = gridVerts[gx + 1, gy];
+                    Vector3 p11 = gridVerts[gx + 1, gy + 1];
+                    Vector3 p01 = gridVerts[gx, gy + 1];
+
+                    Vector2 uv00 = gridUvs[gx, gy];
+                    Vector2 uv10 = gridUvs[gx + 1, gy];
+                    Vector2 uv11 = gridUvs[gx + 1, gy + 1];
+                    Vector2 uv01 = gridUvs[gx, gy + 1];
+
+                    Vector3 nAvg = (gridNormals[gx, gy] + gridNormals[gx + 1, gy] + gridNormals[gx + 1, gy + 1] + gridNormals[gx, gy + 1]).normalized;
+
+                    b.AddQuad(p10, p00, p01, p11, uv10, uv00, uv01, uv11, nAvg);
+                }
+            }
+
+            // Screen Back Quad & Side Insets
+            const float szBack = -0.02f;
             b.AddQuad(new Vector3(-sx, sy0, szBack), new Vector3(sx, sy0, szBack), new Vector3(sx, sy1, szBack), new Vector3(-sx, sy1, szBack),
                 d0, d0, d0, d0, Vector3.forward);
-            b.AddQuad(new Vector3(-sx, sy0, szBack), new Vector3(sx, sy0, szBack), new Vector3(sx, sy0, sz0), new Vector3(-sx, sy0, sz0),
+            b.AddQuad(new Vector3(-sx, sy0, szBack), new Vector3(sx, sy0, szBack), gridVerts[gridX, 0], gridVerts[0, 0],
                 d0, d0, d0, d0, Vector3.down);
-            b.AddQuad(new Vector3(-sx, sy1, sz1), new Vector3(sx, sy1, sz1), new Vector3(sx, sy1, szBack), new Vector3(-sx, sy1, szBack),
+            b.AddQuad(gridVerts[0, gridY], gridVerts[gridX, gridY], new Vector3(sx, sy1, szBack), new Vector3(-sx, sy1, szBack),
                 d0, d0, d0, d0, Vector3.up);
-            b.AddQuad(new Vector3(-sx, sy0, szBack), new Vector3(-sx, sy0, sz0), new Vector3(-sx, sy1, sz1), new Vector3(-sx, sy1, szBack),
+            b.AddQuad(new Vector3(-sx, sy0, szBack), gridVerts[0, 0], gridVerts[0, gridY], new Vector3(-sx, sy1, szBack),
                 d0, d0, d0, d0, Vector3.left);
-            b.AddQuad(new Vector3(sx, sy0, sz0), new Vector3(sx, sy0, szBack), new Vector3(sx, sy1, szBack), new Vector3(sx, sy1, sz1),
+            b.AddQuad(gridVerts[gridX, 0], new Vector3(sx, sy0, szBack), new Vector3(sx, sy1, szBack), gridVerts[gridX, gridY],
                 d0, d0, d0, d0, Vector3.right);
+
             b.Save(path);
         }
 
@@ -4439,9 +4550,20 @@ namespace Sector7.EditorTools
 
             CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Computer_Screen.mat", standardShader, mat =>
             {
-                Texture2D tex = ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_Computer_Screen.png", 0.10f, 0.80f);
+                Texture2D tex = ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_Computer_Screen.png", 0.10f, 0.85f);
                 if (tex != null && mat.HasProperty("_EmissionMap")) mat.SetTexture("_EmissionMap", tex);
-                ConfigureEmission(mat, new Color(0.35f, 2.00f, 2.40f));
+                ConfigureEmission(mat, new Color(0.40f, 2.40f, 0.90f));
+            });
+
+            Shader crtShader = Shader.Find("Sector7/CRTDisplay") ?? standardShader;
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_CRT_Display.mat", crtShader, mat =>
+            {
+                Texture2D tex = ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_Computer_Screen.png", 0.05f, 0.90f);
+                if (tex != null && mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+                if (mat.HasProperty("_PhosphorColor")) mat.SetColor("_PhosphorColor", new Color(0.35f, 1.0f, 0.55f, 1.0f));
+                if (mat.HasProperty("_EmissionGain")) mat.SetFloat("_EmissionGain", 2.4f);
+                if (mat.HasProperty("_ScanlineIntensity")) mat.SetFloat("_ScanlineIntensity", 0.35f);
+                if (mat.HasProperty("_Curvature")) mat.SetFloat("_Curvature", 0.06f);
             });
 
             CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Biohazard_Sign.mat", standardShader, mat =>

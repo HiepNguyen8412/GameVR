@@ -33,7 +33,14 @@ namespace Sector7.Core
             ValveRatcheting,        // Tiếng xoay vô lăng van kim loại răng cóc
             BiometricScan,          // Tiếng quét laser dấu vân tay sinh trắc học
             PressureDrop,           // Tiếng tụt áp suất buồng khí
-            FacilitySirenPulse      // Tiếng còi xung nhịp cảnh báo cơ sở nguy cấp
+            FacilitySirenPulse,     // Tiếng còi xung nhịp cảnh báo cơ sở nguy cấp
+            CrtFlybackHum,          // 15kHz CRT high-voltage flyback transformer hum & buzz
+            CompressorThrum,        // Heavy rhythmic industrial compressor mechanical thrum
+            CompressorBlowOff,      // Violent high-pressure steam blow-off (CHHH-CLANK)
+            FanWhoosh,              // Overhead industrial ventilation fan rhythmic air whoosh
+            RelayClick,             // Heavy high-voltage electrical relay contact snap
+            ReactorSubBass,         // Deep 35Hz-45Hz toroidal magnetic sub-bass drone
+            AlarmKlaxon             // Heavy industrial warning emergency klaxon siren
         }
 
         private const int SAMPLE_RATE = 44100;
@@ -245,6 +252,75 @@ namespace Sector7.Core
                         float tone = (t % 0.7f < 0.35f) ? 580f : 440f;
                         float warble = Mathf.Sin(2f * Mathf.PI * 8f * t) * 30f;
                         return Mathf.Sin(2f * Mathf.PI * (tone + warble) * t) * 0.5f;
+                    });
+
+                case SoundType.CrtFlybackHum:
+                    return GenerateTone("Synth_CrtFlybackHum", 2.0f, (t, dur) => {
+                        float flybackWhine = Mathf.Sin(2f * Mathf.PI * 15625f * t) * 0.08f;
+                        float mains60 = Mathf.Sin(2f * Mathf.PI * 60f * t) * 0.16f;
+                        float mains120 = Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.08f;
+                        float coilHiss = (UnityEngine.Random.value * 2f - 1f) * 0.015f;
+                        return flybackWhine + mains60 + mains120 + coilHiss;
+                    });
+
+                case SoundType.CompressorThrum:
+                    return GenerateTone("Synth_CompressorThrum", 1.5f, (t, dur) => {
+                        float strokeMod = 0.6f + 0.4f * Mathf.Cos(2f * Mathf.PI * 2.2f * t);
+                        float bassChug = Mathf.Sin(2f * Mathf.PI * 42f * t) * strokeMod * 0.55f;
+                        float harmonic84 = Mathf.Sin(2f * Mathf.PI * 84f * t) * 0.22f;
+                        float motor60 = Mathf.Sin(2f * Mathf.PI * 60f * t) * 0.2f;
+                        float mechanicalFriction = (UnityEngine.Random.value * 2f - 1f) * 0.06f * strokeMod;
+                        return bassChug + harmonic84 + motor60 + mechanicalFriction;
+                    });
+
+                case SoundType.CompressorBlowOff:
+                    return GenerateTone("Synth_CompressorBlowOff", 1.2f, (t, dur) => {
+                        float initialPop = (t < 0.06f) ? (UnityEngine.Random.value * 2f - 1f) * 0.9f : 0f;
+                        float metallicClank = 0f;
+                        if (t >= 0.04f && t < 0.35f)
+                        {
+                            float clankTime = t - 0.04f;
+                            float ring1 = Mathf.Sin(2f * Mathf.PI * 280f * clankTime) * Mathf.Exp(-clankTime * 20f);
+                            float ring2 = Mathf.Sin(2f * Mathf.PI * 640f * clankTime) * Mathf.Exp(-clankTime * 32f);
+                            metallicClank = (ring1 * 0.6f + ring2 * 0.4f);
+                        }
+                        float steamHiss = (UnityEngine.Random.value * 2f - 1f) * Mathf.Exp(-t * 3.5f) * 0.65f;
+                        return Mathf.Clamp(initialPop + metallicClank + steamHiss, -1f, 1f);
+                    });
+
+                case SoundType.FanWhoosh:
+                    return GenerateTone("Synth_FanWhoosh", 2.0f, (t, dur) => {
+                        // 6 blades rotating at 120 RPM = 12 blade cuts per second
+                        float bladePass = 0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 12f * t);
+                        float windNoise = (UnityEngine.Random.value * 2f - 1f) * (0.20f + 0.20f * bladePass);
+                        float lowBuffet = Mathf.Sin(2f * Mathf.PI * 68f * t) * (0.12f + 0.10f * bladePass);
+                        return windNoise + lowBuffet;
+                    });
+
+                case SoundType.RelayClick:
+                    return GenerateTone("Synth_RelayClick", 0.25f, (t, dur) => {
+                        float decay = Mathf.Exp(-t * 35f);
+                        float sharpSnap = (t < 0.03f) ? (UnityEngine.Random.value * 2f - 1f) * 0.75f : 0f;
+                        float coilClack = Mathf.Sin(2f * Mathf.PI * 320f * t) * decay * 0.5f;
+                        float bounce = (t > 0.045f && t < 0.09f) ? Mathf.Sin(2f * Mathf.PI * 540f * (t - 0.045f)) * 0.3f * Mathf.Exp(-(t - 0.045f) * 40f) : 0f;
+                        return sharpSnap + coilClack + bounce;
+                    });
+
+                case SoundType.ReactorSubBass:
+                    return GenerateTone("Synth_ReactorSubBass", 2.5f, (t, dur) => {
+                        float sub36 = Mathf.Sin(2f * Mathf.PI * 36f * t) * 0.55f;
+                        float beat36_5 = Mathf.Sin(2f * Mathf.PI * 36.5f * t) * 0.30f; // 0.5Hz beat phasing
+                        float harm72 = Mathf.Sin(2f * Mathf.PI * 72f * t) * 0.18f;
+                        float electroWarble = Mathf.Sin(2f * Mathf.PI * 144f * t + Mathf.Sin(t * 3.5f) * 2f) * 0.08f;
+                        return (sub36 + beat36_5 + harm72 + electroWarble) * 0.85f;
+                    });
+
+                case SoundType.AlarmKlaxon:
+                    return GenerateTone("Synth_AlarmKlaxon", 1.6f, (t, dur) => {
+                        float tone = (t % 0.8f < 0.4f) ? 540f : 410f;
+                        float toneWave = Mathf.Sin(2f * Mathf.PI * tone * t);
+                        float harshness = Mathf.Sign(toneWave) * 0.15f + toneWave * 0.35f;
+                        return harshness;
                     });
 
                 default:

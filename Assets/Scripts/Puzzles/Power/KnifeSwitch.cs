@@ -131,6 +131,12 @@ namespace Sector7.Puzzles.Power
                 generatorExhaustSmoke.Play();
             }
 
+            var genKinetics = FindAnyObjectByType<AuxiliaryGeneratorKinetics>();
+            if (genKinetics != null)
+            {
+                genKinetics.PowerUpGenerator();
+            }
+
             Sector7AudioSynthesizer.PlayClipOrSynth(
                 audioSource,
                 null,

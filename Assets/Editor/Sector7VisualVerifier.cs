@@ -14,7 +14,8 @@ namespace Sector7.EditorTools
     public static class Sector7VisualVerifier
     {
         private const string ScenePath = "Assets/Scenes/Sector7_Quarantine.unity";
-        private const string OutputDir = @"C:\Users\strea\.gemini\antigravity\brain\63c9b5b5-a8f6-4186-a44c-9a7fbd438d3d";
+        private const string OutputDir = @"C:\Users\strea\.gemini\antigravity\brain\31254976-fbd2-4f32-98fd-53999607f0bc";
+        private const string SecondaryOutputDir = @"C:\Users\strea\.gemini\antigravity\brain\63c9b5b5-a8f6-4186-a44c-9a7fbd438d3d";
         private const int ImgWidth = 1920;
         private const int ImgHeight = 1080;
 
@@ -22,6 +23,7 @@ namespace Sector7.EditorTools
         public static void RunFullVerificationAndCapture()
         {
             Directory.CreateDirectory(OutputDir);
+            try { Directory.CreateDirectory(SecondaryOutputDir); } catch { }
 
             // Re-generate the 5-room facility scene to incorporate latest level builder & prop upgrades
             Sector7LevelBuilder.GeneratePrototypeRoom();
@@ -404,9 +406,11 @@ namespace Sector7.EditorTools
                 File.WriteAllBytes(filePath, pngBytes);
                 try
                 {
-                    const string convDir = @"C:\Users\strea\.gemini\antigravity\brain\b1d4eb04-984a-4fa7-83c1-64e0127a8fa2";
-                    Directory.CreateDirectory(convDir);
-                    File.WriteAllBytes(Path.Combine(convDir, Path.GetFileName(filePath)), pngBytes);
+                    if (!string.IsNullOrEmpty(SecondaryOutputDir))
+                    {
+                        Directory.CreateDirectory(SecondaryOutputDir);
+                        File.WriteAllBytes(Path.Combine(SecondaryOutputDir, Path.GetFileName(filePath)), pngBytes);
+                    }
                 }
                 catch { }
             }
@@ -467,16 +471,16 @@ namespace Sector7.EditorTools
             GameObject stage = CreateShowroomStage(origin);
             string[] modelFiles = Directory.GetFiles("Assets/Models", "Model_*.obj").OrderBy(p => p).ToArray();
 
-            const int cols = 4;
-            const float spacingX = 3.8f;
-            const float spacingZ = 3.8f;
+            const int cols = 6;
+            const float spacingX = 3.4f;
+            const float spacingZ = 3.4f;
 
             for (int i = 0; i < modelFiles.Length; i++)
             {
                 int row = i / cols;
                 int col = i % cols;
-                float x = (col - 1.5f) * spacingX;
-                float z = (1.5f - row) * spacingZ;
+                float x = (col - 2.5f) * spacingX;
+                float z = (2.0f - row) * spacingZ;
 
                 var ped = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 ped.transform.SetParent(stage.transform, false);
@@ -510,7 +514,7 @@ namespace Sector7.EditorTools
                 lbl.transform.localEulerAngles = new Vector3(30f, 0f, 0f);
             }
 
-            Camera cam = CreateTempCamera(origin + new Vector3(0f, 10.5f, -14.5f), origin + new Vector3(0f, 0.4f, 0f), 45f);
+            Camera cam = CreateTempCamera(origin + new Vector3(0f, 13.5f, -17.5f), origin + new Vector3(0f, 0.4f, 0f), 46f);
             CaptureCameraToPng(cam, filePath);
             UnityEngine.Object.DestroyImmediate(cam.gameObject);
             UnityEngine.Object.DestroyImmediate(stage);
@@ -524,19 +528,19 @@ namespace Sector7.EditorTools
             string[] matFiles = Directory.GetFiles("Assets/Materials", "Mat_*.mat").OrderBy(p => p).ToArray();
             string[] texFiles = Directory.GetFiles("Assets/Textures", "Tex_*.png").OrderBy(p => p).ToArray();
 
-            // Materials on spheres (8 per row, up to 3 rows)
+            // Materials on spheres (8 per row, up to 4 rows)
             int matCols = 8;
             for (int i = 0; i < matFiles.Length; i++)
             {
                 int row = i / matCols;
                 int col = i % matCols;
                 float x = (col - (matCols - 1) * 0.5f) * 2.1f;
-                float y = 8.6f - row * 2.0f;
+                float y = 9.2f - row * 1.9f;
 
                 var sp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 sp.transform.SetParent(stage.transform, false);
                 sp.transform.localPosition = new Vector3(x, y, 0f);
-                sp.transform.localScale = Vector3.one * 1.2f;
+                sp.transform.localScale = Vector3.one * 1.15f;
                 Material m = AssetDatabase.LoadAssetAtPath<Material>(matFiles[i].Replace('\\', '/'));
                 if (m != null) sp.GetComponent<MeshRenderer>().sharedMaterial = m;
 
@@ -544,29 +548,29 @@ namespace Sector7.EditorTools
                 CreateLabel(stage.transform, shortName, new Vector3(x, y - 0.85f, -0.1f), 0.045f);
             }
 
-            // Textures on quads
-            int texCols = 6;
+            // Textures on quads (7 per row, up to 3 rows)
+            int texCols = 7;
             for (int i = 0; i < texFiles.Length; i++)
             {
                 int row = i / texCols;
                 int col = i % texCols;
-                float x = (col - (texCols - 1) * 0.5f) * 2.6f;
-                float y = 2.4f - row * 2.1f;
+                float x = (col - (texCols - 1) * 0.5f) * 2.3f;
+                float y = 1.4f - row * 1.9f;
 
                 var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 q.transform.SetParent(stage.transform, false);
                 q.transform.localPosition = new Vector3(x, y, 0f);
-                q.transform.localScale = new Vector3(1.5f, 1.5f, 1f);
+                q.transform.localScale = new Vector3(1.35f, 1.35f, 1f);
                 Texture2D t2d = AssetDatabase.LoadAssetAtPath<Texture2D>(texFiles[i].Replace('\\', '/'));
                 var qMat = new Material(Shader.Find("Unlit/Texture"));
                 qMat.mainTexture = t2d;
                 q.GetComponent<MeshRenderer>().sharedMaterial = qMat;
 
                 string shortName = Path.GetFileNameWithoutExtension(texFiles[i]).Replace("Tex_", "");
-                CreateLabel(stage.transform, shortName, new Vector3(x, y - 1.0f, -0.1f), 0.05f);
+                CreateLabel(stage.transform, shortName, new Vector3(x, y - 0.95f, -0.1f), 0.048f);
             }
 
-            Camera cam = CreateTempCamera(origin + new Vector3(0f, 4.6f, -14.5f), origin + new Vector3(0f, 4.6f, 0f), 45f);
+            Camera cam = CreateTempCamera(origin + new Vector3(0f, 3.4f, -17.0f), origin + new Vector3(0f, 3.4f, 0f), 45f);
             CaptureCameraToPng(cam, filePath);
             UnityEngine.Object.DestroyImmediate(cam.gameObject);
             UnityEngine.Object.DestroyImmediate(stage);
@@ -574,16 +578,59 @@ namespace Sector7.EditorTools
 
         private static void CaptureLabOverview(string filePath)
         {
-            Camera cam = CreateTempCamera(new Vector3(-7.2f, 3.6f, 7.2f), new Vector3(0f, 1.0f, -1.5f), 68f);
-            CaptureCameraToPng(cam, filePath);
-            UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            GameObject upperPivot = GameObject.Find("Toroidal_Upper_Pivot");
+            GameObject lowerPivot = GameObject.Find("Toroidal_Lower_Pivot");
+            Vector3 origUp = upperPivot != null ? upperPivot.transform.localEulerAngles : Vector3.zero;
+            Vector3 origLo = lowerPivot != null ? lowerPivot.transform.localEulerAngles : Vector3.zero;
+
+            try
+            {
+                if (upperPivot != null) upperPivot.transform.localEulerAngles = new Vector3(0f, 35f, 0f);
+                if (lowerPivot != null) lowerPivot.transform.localEulerAngles = new Vector3(0f, -40f, 0f);
+
+                Camera cam = CreateTempCamera(new Vector3(-4.2f, 3.5f, 4.2f), new Vector3(0f, 1.6f, 0f), 65f);
+                CaptureCameraToPng(cam, filePath);
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            }
+            finally
+            {
+                if (upperPivot != null) upperPivot.transform.localEulerAngles = origUp;
+                if (lowerPivot != null) lowerPivot.transform.localEulerAngles = origLo;
+            }
         }
 
         private static void CaptureZoneAZoneB(string filePath)
         {
-            Camera cam = CreateTempCamera(new Vector3(-1.8f, 2.2f, -1.5f), new Vector3(-3.0f, 1.1f, -5.8f), 68f);
-            CaptureCameraToPng(cam, filePath);
-            UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            GameObject genSmkGo = GameObject.Find("Generator_Exhaust_Smoke");
+            GameObject flywheel = GameObject.Find("Generator_Flywheel");
+            GameObject bladePivot = GameObject.Find("KnifeSwitch_Blade_Pivot");
+            GameObject vmNeedle = GameObject.Find("Voltmeter_Needle");
+
+            Vector3 origFly = flywheel != null ? flywheel.transform.localEulerAngles : Vector3.zero;
+            Vector3 origBlade = bladePivot != null ? bladePivot.transform.localEulerAngles : Vector3.zero;
+            Vector3 origVm = vmNeedle != null ? vmNeedle.transform.localEulerAngles : Vector3.zero;
+
+            try
+            {
+                if (genSmkGo != null)
+                {
+                    ParticleSystem ps = genSmkGo.GetComponent<ParticleSystem>();
+                    if (ps != null) ps.Simulate(2.5f, true, true);
+                }
+                if (flywheel != null) flywheel.transform.localEulerAngles = new Vector3(45f, 0f, 0f);
+                if (bladePivot != null) bladePivot.transform.localEulerAngles = new Vector3(-85f, 0f, 0f);
+                if (vmNeedle != null) vmNeedle.transform.localEulerAngles = new Vector3(0f, 0f, 38f);
+
+                Camera cam = CreateTempCamera(new Vector3(-4.2f, 2.2f, -1.2f), new Vector3(-6.6f, 1.15f, -3.2f), 64f);
+                CaptureCameraToPng(cam, filePath);
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            }
+            finally
+            {
+                if (flywheel != null) flywheel.transform.localEulerAngles = origFly;
+                if (bladePivot != null) bladePivot.transform.localEulerAngles = origBlade;
+                if (vmNeedle != null) vmNeedle.transform.localEulerAngles = origVm;
+            }
         }
 
         private static void CaptureZoneCLaserActive(string filePath, Vector3[] laserPath)
@@ -605,6 +652,10 @@ namespace Sector7.EditorTools
             Light nozzleLt = emitterGo != null ? emitterGo.transform.Find("Nozzle_Light")?.GetComponent<Light>() : null;
             float origNozzleInt = nozzleLt != null ? nozzleLt.intensity : 0f;
 
+            GameObject steamJet = GameObject.Find("Steam_Jet_Particles");
+            GameObject freezeFog = GameObject.Find("Coolant_Freeze_Fog");
+            GameObject blowoff = GameObject.Find("Compressor_Blowoff_Steam");
+
             try
             {
                 if (head1 != null) head1.localEulerAngles = new Vector3(orig1.x, 135f, orig1.z);
@@ -622,6 +673,10 @@ namespace Sector7.EditorTools
                     lr.SetPositions(laserPath);
                 }
                 if (nozzleLt != null) nozzleLt.intensity = 2.5f;
+
+                if (steamJet != null) steamJet.GetComponent<ParticleSystem>()?.Simulate(1.5f, true, true);
+                if (freezeFog != null) freezeFog.GetComponent<ParticleSystem>()?.Simulate(2.0f, true, true);
+                if (blowoff != null) blowoff.GetComponent<ParticleSystem>()?.Simulate(1.2f, true, true);
 
                 Camera cam = CreateTempCamera(new Vector3(-1.5f, 3.0f, 1.5f), new Vector3(-1.5f, 1.1f, 5.5f), 68f);
                 CaptureCameraToPng(cam, filePath);
@@ -644,9 +699,50 @@ namespace Sector7.EditorTools
 
         private static void CaptureZoneDTerminal(string filePath)
         {
-            Camera cam = CreateTempCamera(new Vector3(3.8f, 1.65f, -2.5f), new Vector3(6.2f, 1.15f, -2.5f), 50f);
-            CaptureCameraToPng(cam, filePath);
-            UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            GameObject termTextGo = GameObject.Find("Terminal_Screen_Text");
+            if (termTextGo != null)
+            {
+                TextMesh tm = termTextGo.GetComponent<TextMesh>();
+                if (tm != null)
+                {
+                    tm.text = "╔═══════════════════════════════════════╗\n" +
+                              "║ SECTOR 7 MAINFRAME OS v4.2.1 // NODE 1║\n" +
+                              "╚═══════════════════════════════════════╝\n" +
+                              "PWR: AUX GEN (480.0V) | CORE: NOMINAL (94.2K)\n" +
+                              "─────────────────────────────────────────\n" +
+                              "         >> REAL-TIME TELEMETRY <<\n" +
+                              "[Z-A] CRYO RESEARCH LAB ... [ 94.2K ] NOMINAL\n" +
+                              "[Z-B] POWER SUBSTATION .... [ 480V  ] FUSE OK\n" +
+                              "[Z-C] COOLANT EXCHANGER ... [ 85PSI ] ISOLATED\n" +
+                              "[Z-D] SECURITY COMMAND .... [LOCKED ] OVERRIDE\n" +
+                              "[Z-E] EVACUATION CHAMBER .. [ 0 PSI ] READY\n" +
+                              "─────────────────────────────────────────\n" +
+                              "OVERRIDE PASSCODE: [ 7 4 2 9 ]_ █";
+                    tm.fontSize = 20;
+                    tm.color = new Color(0.2f, 1.0f, 0.45f);
+                }
+            }
+
+            // Green phosphor screen glow fill light
+            GameObject glowGo = new GameObject("Temp_Terminal_Phosphor_Glow");
+            glowGo.transform.position = new Vector3(5.75f, 1.45f, -2.5f);
+            Light glowLt = glowGo.AddComponent<Light>();
+            glowLt.type = LightType.Point;
+            glowLt.color = new Color(0.2f, 1.0f, 0.45f);
+            glowLt.intensity = 1.6f;
+            glowLt.range = 2.2f;
+            glowLt.shadows = LightShadows.Soft;
+
+            try
+            {
+                Camera cam = CreateTempCamera(new Vector3(4.55f, 1.44f, -2.5f), new Vector3(6.25f, 1.30f, -2.5f), 45f);
+                CaptureCameraToPng(cam, filePath);
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(glowGo);
+            }
         }
 
         private static void CaptureZoneEChamberHatch(string filePath)

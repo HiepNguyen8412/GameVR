@@ -120,6 +120,9 @@ namespace Sector7.EditorTools
             // 10j. Facility Industrial Caution Placards & Warning Stripes Dressing
             CreateFacilityCautionPlacardsAndStripes(root.transform);
 
+            // 10k. Overhead Industrial Ventilation Fans with Dynamic Moving Shadow Blades
+            CreateOverheadIndustrialVentilationFans(root.transform);
+
             // 11. Player Rig (Spawns inside Room 1 - Security Command Hub)
             s_playerController = CreatePlayerRig(root.transform);
 
@@ -305,6 +308,14 @@ namespace Sector7.EditorTools
                 var mat = LoadMaterial(matPath);
                 if (mat) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
             }
+            return go;
+        }
+
+        static GameObject Cube(string name, Transform parent, Vector3 lpos, Vector3 lrot, Vector3 scale,
+                                string matPath = null, bool collider = true)
+        {
+            var go = Cube(name, parent, lpos, scale, matPath, collider);
+            go.transform.localEulerAngles = lrot;
             return go;
         }
 
@@ -974,10 +985,76 @@ namespace Sector7.EditorTools
             sphere.transform.localPosition = new Vector3(0, 1.5f, 0);
             sphere.transform.localScale    = new Vector3(1.2f,1.2f,1.2f);
             var cm = LoadMaterial("Assets/Materials/Mat_Core_Glow.mat");
-            if (cm) sphere.GetComponent<MeshRenderer>().sharedMaterial = cm;
+            var sphereMr = sphere.GetComponent<MeshRenderer>();
+            if (cm) sphereMr.sharedMaterial = cm;
 
             var pl = AddPointLight(t, new Vector3(0, 1.5f, 0),
                                    new Color(0.25f, 0.85f, 1.0f), 2.5f, 10f, "Core_Pulsing_Light");
+
+            // ── Kinetic Toroidal Magnetic Containment Rings (Counter-Rotating) ──
+            var chromeMat = "Assets/Materials/Mat_Chrome_PBR.mat";
+            var copperMat = "Assets/Materials/Mat_Copper_PBR.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+            var glowMat   = "Assets/Materials/Mat_Core_Glow.mat";
+
+            // 1. Upper Toroidal Ring (Clockwise +24 RPM) at y = 2.15m
+            var upperPivot = new GameObject("Toroidal_Upper_Pivot");
+            upperPivot.transform.SetParent(t, false);
+            upperPivot.transform.localPosition = new Vector3(0f, 2.15f, 0f);
+
+            var upperRotator = upperPivot.AddComponent<KineticRotator>();
+            upperRotator.Setup(KineticRotator.RotationAxis.Y, 24f, 60f, 60f, true);
+
+            // 2. Lower Toroidal Ring (Counter-Clockwise -24 RPM) at y = 0.85m
+            var lowerPivot = new GameObject("Toroidal_Lower_Pivot");
+            lowerPivot.transform.SetParent(t, false);
+            lowerPivot.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+
+            var lowerRotator = lowerPivot.AddComponent<KineticRotator>();
+            lowerRotator.Setup(KineticRotator.RotationAxis.Y, -24f, 60f, 60f, true);
+
+            var ringNodesList = new List<Renderer>();
+
+            // Build Torus Geometry (12 polygonal segments + 6 magnetic emitter coils per ring)
+            float ringRadius = 1.35f;
+            for (int seg = 0; seg < 12; seg++)
+            {
+                float angDeg = seg * 30f;
+                float angRad = angDeg * Mathf.Deg2Rad;
+                Vector3 pUpper = new Vector3(Mathf.Sin(angRad) * ringRadius, 0f, Mathf.Cos(angRad) * ringRadius);
+                Vector3 pLower = new Vector3(Mathf.Sin(angRad) * ringRadius, 0f, Mathf.Cos(angRad) * ringRadius);
+                Vector3 rot = new Vector3(0f, angDeg, 0f);
+
+                // Upper Ring segments
+                Cube($"Upper_Ring_Seg_{seg}", upperPivot.transform, pUpper, rot, new Vector3(0.12f, 0.08f, 0.72f), chromeMat, false);
+
+                // Lower Ring segments
+                Cube($"Lower_Ring_Seg_{seg}", lowerPivot.transform, pLower, rot, new Vector3(0.12f, 0.08f, 0.72f), chromeMat, false);
+
+                // 6 Magnetic Coils on Upper Ring
+                if (seg % 2 == 0)
+                {
+                    Cube($"Upper_Coil_{seg}", upperPivot.transform, pUpper * 1.05f, rot, new Vector3(0.18f, 0.16f, 0.22f), copperMat, false);
+                    Cube($"Upper_Hazard_{seg}", upperPivot.transform, pUpper * 1.15f, rot, new Vector3(0.04f, 0.18f, 0.14f), hazardMat, false);
+                    var nodeGo = Cube($"Upper_EnergyNode_{seg}", upperPivot.transform, pUpper * 0.92f, rot, new Vector3(0.06f, 0.06f, 0.06f), glowMat, false);
+                    var mr = nodeGo.GetComponent<MeshRenderer>();
+                    if (mr != null) ringNodesList.Add(mr);
+                }
+
+                // 6 Magnetic Coils on Lower Ring
+                if (seg % 2 == 1)
+                {
+                    Cube($"Lower_Coil_{seg}", lowerPivot.transform, pLower * 1.05f, rot, new Vector3(0.18f, 0.16f, 0.22f), copperMat, false);
+                    Cube($"Lower_Hazard_{seg}", lowerPivot.transform, pLower * 1.15f, rot, new Vector3(0.04f, 0.18f, 0.14f), hazardMat, false);
+                    var nodeGo = Cube($"Lower_EnergyNode_{seg}", lowerPivot.transform, pLower * 0.92f, rot, new Vector3(0.06f, 0.06f, 0.06f), glowMat, false);
+                    var mr = nodeGo.GetComponent<MeshRenderer>();
+                    if (mr != null) ringNodesList.Add(mr);
+                }
+            }
+
+            var coreAudioSrc = MakeAudioSource(cGo, null, true);
+            var containmentComp = cGo.AddComponent<ReactorMagneticContainment>();
+            containmentComp.Setup(upperRotator, lowerRotator, sphereMr, pl, ringNodesList.ToArray(), coreAudioSrc);
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -1100,10 +1177,94 @@ namespace Sector7.EditorTools
             var t = grp.transform;
 
             // Auxiliary Generator
-            CreateAssetModelOrPrimitive(
+            var genGo = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_Generator.obj", PrimitiveType.Cube,
                 "Auxiliary_Generator", t, Vector3.zero, Vector3.zero, Vector3.one,
                 "Assets/Materials/Mat_Generator_Panel.mat", true);
+
+            // ── Auxiliary Generator Kinetics ──────────────────────────
+            // 1. Kinetic Rotating Flywheel (Spools dynamically when powered)
+            var flywheelPivot = new GameObject("Flywheel_Pivot");
+            flywheelPivot.transform.SetParent(t, false);
+            flywheelPivot.transform.localPosition = new Vector3(0.82f, 0.90f, 0f);
+
+            // Flywheel geometry: inner core disk, outer brass rim, chrome spokes & axle
+            Cylinder("Flywheel_Rim", flywheelPivot.transform, Vector3.zero, new Vector3(0f, 0f, 90f), new Vector3(0.72f, 0.05f, 0.72f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cylinder("Flywheel_Hub", flywheelPivot.transform, Vector3.zero, new Vector3(0f, 0f, 90f), new Vector3(0.36f, 0.08f, 0.36f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            Cylinder("Flywheel_Axle", flywheelPivot.transform, Vector3.zero, new Vector3(0f, 0f, 90f), new Vector3(0.08f, 0.16f, 0.08f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            // 4x Counterweight spokes
+            Cube("Flywheel_Spoke_1", flywheelPivot.transform, Vector3.zero, new Vector3(0f, 0f, 0f), new Vector3(0.035f, 0.62f, 0.035f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cube("Flywheel_Spoke_2", flywheelPivot.transform, Vector3.zero, new Vector3(0f, 0f, 90f), new Vector3(0.035f, 0.62f, 0.035f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cube("Flywheel_Spoke_3", flywheelPivot.transform, Vector3.zero, new Vector3(0f, 0f, 45f), new Vector3(0.035f, 0.62f, 0.035f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cube("Flywheel_Spoke_4", flywheelPivot.transform, Vector3.zero, new Vector3(0f, 0f, -45f), new Vector3(0.035f, 0.62f, 0.035f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+
+            var flywheelRot = flywheelPivot.AddComponent<KineticRotator>();
+            flywheelRot.Setup(KineticRotator.RotationAxis.X, 1100f, 360f, 180f, false);
+
+            // Flywheel safety cage arch
+            Cylinder("Flywheel_Cage_Arch", t, new Vector3(0.82f, 0.90f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.78f, 0.02f, 0.78f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+
+            // 2. Kinetic Radiator Cooling Fan Blades
+            var fanPivot = new GameObject("CoolingFan_Pivot");
+            fanPivot.transform.SetParent(t, false);
+            fanPivot.transform.localPosition = new Vector3(-0.82f, 0.90f, 0f);
+
+            Cylinder("Fan_Hub", fanPivot.transform, Vector3.zero, new Vector3(0f, 0f, 90f), new Vector3(0.20f, 0.06f, 0.20f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            for (int b = 0; b < 6; b++)
+            {
+                float bAng = b * 60f;
+                Cube($"Fan_Blade_{b}", fanPivot.transform, Vector3.zero, new Vector3(bAng, 18f, 0f), new Vector3(0.02f, 0.26f, 0.06f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+            }
+
+            var fanRot = fanPivot.AddComponent<KineticRotator>();
+            fanRot.Setup(KineticRotator.RotationAxis.X, 850f, 260f, 140f, false);
+
+            // Radiator grill casing
+            Cube("Radiator_Casing", t, new Vector3(-0.82f, 0.90f, 0f), new Vector3(0.04f, 0.74f, 0.74f), "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+
+            // 3. Engine Chassis Physical Low-Frequency Vibration
+            var genVib = genGo.AddComponent<KineticVibration>();
+            genVib.Setup(34f, new Vector3(0.002f, 0.0035f, 0.002f), new Vector3(0.3f, 0.2f, 0.3f), false, false, Sector7AudioSynthesizer.SoundType.CompressorThrum);
+
+            // 4. Exhaust Manifold (glowing under load) & Glow Light
+            var manifoldGo = Cylinder("Exhaust_Manifold_Header", t, new Vector3(0.25f, 1.70f, 0f), Vector3.zero, new Vector3(0.14f, 0.40f, 0.14f), "Assets/Materials/Mat_Generator_Panel.mat", false);
+            var manifoldMr = manifoldGo.GetComponent<MeshRenderer>();
+            var manifoldLt = AddPointLight(t, new Vector3(0.25f, 1.70f, 0f), new Color(1.0f, 0.28f, 0.04f), 0f, 2.5f, "Exhaust_Manifold_GlowLight");
+
+            // 5. Analog Voltmeter & Oil Pressure Gauges (front panel at z = 0.59f, y = 1.45f)
+            // Voltmeter Gauge (0-480V, sweeps to 240V green operational zone)
+            var vmGo = new GameObject("AnalogVoltmeter_Gauge");
+            vmGo.transform.SetParent(t, false);
+            vmGo.transform.localPosition = new Vector3(-0.25f, 1.45f, 0.59f);
+
+            Cylinder("Voltmeter_DialFace", vmGo.transform, Vector3.zero, new Vector3(90f, 0f, 0f), new Vector3(0.16f, 0.015f, 0.16f), "Assets/Materials/Mat_GaugeDial_PBR.mat", false);
+            Cylinder("Voltmeter_Bezel", vmGo.transform, Vector3.zero, new Vector3(90f, 0f, 0f), new Vector3(0.18f, 0.012f, 0.18f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+
+            var vmNeedlePivot = new GameObject("Needle_Pivot");
+            vmNeedlePivot.transform.SetParent(vmGo.transform, false);
+            vmNeedlePivot.transform.localPosition = new Vector3(0f, 0f, -0.012f);
+            Cube("Voltmeter_Needle", vmNeedlePivot.transform, new Vector3(0f, 0.035f, 0f), new Vector3(0.005f, 0.07f, 0.002f), "Assets/Materials/Mat_LED_Red.mat", false);
+
+            var vmLt = AddPointLight(vmGo.transform, new Vector3(0f, 0f, -0.05f), Color.green, 0.3f, 0.8f, "Voltmeter_Backlight");
+            var vmComp = vmGo.AddComponent<AnalogVoltmeterGauge>();
+            vmComp.Setup(vmNeedlePivot.transform, -120f, 120f, 35f, vmGo.transform.Find("Voltmeter_DialFace")?.GetComponent<Renderer>(), null, vmLt);
+
+            // Oil Pressure Gauge (0-120 PSI, sweeps to 60 PSI green operational zone)
+            var opGo = new GameObject("AnalogOilPressure_Gauge");
+            opGo.transform.SetParent(t, false);
+            opGo.transform.localPosition = new Vector3(0.25f, 1.45f, 0.59f);
+
+            Cylinder("OilPressure_DialFace", opGo.transform, Vector3.zero, new Vector3(90f, 0f, 0f), new Vector3(0.16f, 0.015f, 0.16f), "Assets/Materials/Mat_GaugeDial_PBR.mat", false);
+            Cylinder("OilPressure_Bezel", opGo.transform, Vector3.zero, new Vector3(90f, 0f, 0f), new Vector3(0.18f, 0.012f, 0.18f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+
+            var opNeedlePivot = new GameObject("Needle_Pivot");
+            opNeedlePivot.transform.SetParent(opGo.transform, false);
+            opNeedlePivot.transform.localPosition = new Vector3(0f, 0f, -0.012f);
+            Cube("OilPressure_Needle", opNeedlePivot.transform, new Vector3(0f, 0.035f, 0f), new Vector3(0.005f, 0.07f, 0.002f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+
+            var opLt = AddPointLight(opGo.transform, new Vector3(0f, 0f, -0.05f), Color.green, 0.3f, 0.8f, "OilPressure_Backlight");
+            var opComp = opGo.AddComponent<AnalogVoltmeterGauge>();
+            opComp.Setup(opNeedlePivot.transform, -120f, 120f, 25f, opGo.transform.Find("OilPressure_DialFace")?.GetComponent<Renderer>(), null, opLt);
 
             // PowerCell crate / pedestal
             Cube("PowerCell_Crate", t, new Vector3(1.5f,0.3f,1.5f), new Vector3(0.6f,0.6f,0.6f));
@@ -1329,6 +1490,11 @@ namespace Sector7.EditorTools
             var knifeSwitchComp = switchGo.AddComponent<KnifeSwitch>();
             knifeSwitchComp.Setup(bladePivot.transform, ps2, arcSparks, arcFlashLt, exhaustSmoke);
 
+            // Wire up Auxiliary Generator Kinetics
+            var genKinetics = genGo.AddComponent<AuxiliaryGeneratorKinetics>();
+            var genAudioSrc = MakeAudioSource(genGo, null, true);
+            genKinetics.Setup(flywheelRot, fanRot, genVib, exhaustSmoke, manifoldMr, manifoldLt, vmComp, opComp, genAudioSrc);
+
             // Link all crisis components to PowerSocket
             ps2.LinkCrisisMechanisms(blownItem, fuseSnap.transform, latchComp, clampComp, knifeSwitchComp);
         }
@@ -1527,6 +1693,9 @@ namespace Sector7.EditorTools
 
             var steamValve = valveGo.AddComponent<SteamLeakValve>();
             steamValve.Setup(wheelPivot.transform, steamJetPS, hazardCol, steamLt);
+
+            // ── Heavy Industrial Cryogenic Cooling Compressor ──────────
+            CreateIndustrialCryoCompressor(t);
         }
 
         static void BuildReflector(Transform parent, string goName,
@@ -1621,15 +1790,25 @@ namespace Sector7.EditorTools
             CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_ResearchDesk.obj", PrimitiveType.Cube,
                 "Research_Desk", t, Vector3.zero, Vector3.zero, Vector3.one,
-                null, true);
+                "Assets/Materials/Mat_Weathered_Machinery.mat", true);
 
             // Security Terminal
             var termGo = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_SecurityTerminal.obj", PrimitiveType.Cube,
                 "Mainframe_Terminal", t,
-                new Vector3(0f,1.0f,0.1f), Vector3.zero,
-                new Vector3(0.9f,1.0f,0.4f),
-                null, true);
+                new Vector3(0f,1.0f,0.05f), Vector3.zero,
+                Vector3.one,
+                "Assets/Materials/Mat_PowderCoat_Black.mat", true);
+
+            var crtMat = LoadMaterial("Assets/Materials/Mat_CRT_Display.mat") ?? LoadMaterial("Assets/Materials/Mat_Computer_Screen.mat");
+
+            // Assign CRT display shader material to TerminalScreen submesh
+            var screenTr = termGo.transform.Find("TerminalScreen");
+            if (screenTr != null)
+            {
+                var smr = screenTr.GetComponent<MeshRenderer>();
+                if (smr != null && crtMat != null) smr.sharedMaterial = crtMat;
+            }
 
             var screenQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             screenQuad.name = "Terminal_Screen_Overlay";
@@ -1638,18 +1817,24 @@ namespace Sector7.EditorTools
             screenQuad.transform.localPosition    = new Vector3(0f,0.45f,-0.21f);
             screenQuad.transform.localEulerAngles = new Vector3(-12.5f,0f,0f);
             screenQuad.transform.localScale       = new Vector3(0.68f,0.40f,1f);
-            var screenMat = LoadMaterial("Assets/Materials/Mat_Computer_Screen.mat");
-            if (screenMat) screenQuad.GetComponent<MeshRenderer>().sharedMaterial = screenMat;
+            if (crtMat != null) screenQuad.GetComponent<MeshRenderer>().sharedMaterial = crtMat;
 
             var textGo = new GameObject("Terminal_Screen_Text");
             textGo.transform.SetParent(screenQuad.transform, false);
-            textGo.transform.localPosition    = new Vector3(0f,0f,-0.01f);
+            textGo.transform.localPosition    = new Vector3(0f,0.02f,-0.015f);
             textGo.transform.localEulerAngles = new Vector3(0f,180f,0f);
-            textGo.transform.localScale       = new Vector3(0.03f,0.03f,0.03f);
+            textGo.transform.localScale       = new Vector3(0.016f,0.016f,0.016f);
             var tm = textGo.AddComponent<TextMesh>();
-            tm.text      = "ENTER OVERRIDE PIN: [    ]";
-            tm.fontSize  = 20;
-            tm.color     = new Color(0f,1f,0.5f);
+            tm.text      = "SECTOR 7 MAINFRAME OS v4.2.1\n" +
+                           ">> REAL-TIME TELEMETRY <<\n" +
+                           "[Z-A] CRYO LAB .... [ 94.2K ] NOMINAL\n" +
+                           "[Z-B] POWER ....... [ 480V  ] FUSE OK\n" +
+                           "[Z-C] COOLANT ..... [ 85PSI ] ISOLATED\n" +
+                           "[Z-D] SECURITY .... [LOCKED ] PIN REQ\n" +
+                           "[Z-E] EVAC CHAMBER  [ 0 PSI ] READY\n" +
+                           "OVERRIDE CODE: [ 7429 ]_ █";
+            tm.fontSize  = 22;
+            tm.color     = new Color(0.2f, 1.0f, 0.45f);
             tm.anchor    = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
 
@@ -1658,35 +1843,21 @@ namespace Sector7.EditorTools
             var lockedMat  = LoadMaterial("Assets/Materials/Mat_Computer_Screen.mat");
             var successMat = LoadMaterial("Assets/Materials/Mat_LED_Green.mat");
 
+            // Retro-Futuristic Sector 7 OS v4.2.1 Interactive Terminal Controller
+            var osController = termGo.AddComponent<TerminalOSController>();
+            osController.Setup(tm, screenQuad.GetComponent<MeshRenderer>(), crtMat);
+
             var secTerm = termGo.AddComponent<SecurityTerminal>();
             secTerm.SetupReferences(
                 tm,
                 screenQuad.GetComponent<MeshRenderer>(),
-                offMat, lockedMat, successMat, termSrc);
+                offMat, lockedMat, successMat, termSrc, osController);
 
             SetFieldSafe(termSrc, "clip2", LoadAudioClip("Assets/Audio/Access_Granted.wav"));
             SetFieldSafe(termSrc, "clip3", LoadAudioClip("Assets/Audio/Access_Denied.wav"));
 
-            // ── Security Workstation Multi-Material Dressing (Half-Life / Dead Space Realism) ──
-            // 1. Hooded bezel / anti-glare sun visor cowl projecting over CRT display
-            Cube("Terminal_Hood_Top",   termGo.transform, new Vector3(0f, 0.68f, -0.32f),  new Vector3(0.74f, 0.035f, 0.22f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
-            Cube("Terminal_Hood_Left",  termGo.transform, new Vector3(-0.36f, 0.46f, -0.30f), new Vector3(0.035f, 0.42f, 0.20f),  "Assets/Materials/Mat_PowderCoat_Black.mat", false);
-            Cube("Terminal_Hood_Right", termGo.transform, new Vector3( 0.36f, 0.46f, -0.30f), new Vector3(0.035f, 0.42f, 0.20f),  "Assets/Materials/Mat_PowderCoat_Black.mat", false);
-
-            // 2. Mechanical keyboard with dual-tone keycaps (matte black alphas + hazard yellow / brass function keys)
-            var kbBase = Cube("Workstation_Keyboard_Base", t, new Vector3(0f, 1.01f, -0.25f), new Vector3(0.48f, 0.02f, 0.18f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
-            for (int row = 0; row < 3; row++)
-            {
-                for (int col = -5; col <= 3; col++)
-                {
-                    Cube($"Key_Alpha_{row}_{col}", kbBase.transform, new Vector3(col * 0.035f, 0.015f, -0.04f + row * 0.035f), new Vector3(0.028f, 0.015f, 0.028f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
-                }
-            }
-            Cube("Key_Enter", kbBase.transform, new Vector3( 0.17f, 0.015f, -0.005f), new Vector3(0.05f, 0.016f, 0.032f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
-            Cube("Key_Space", kbBase.transform, new Vector3(-0.03f, 0.015f, -0.075f), new Vector3(0.18f, 0.016f, 0.025f), "Assets/Materials/Mat_Brass_PBR.mat", false);
-            Cube("Key_Esc",   kbBase.transform, new Vector3(-0.20f, 0.015f,  0.065f), new Vector3(0.03f, 0.018f, 0.03f),   "Assets/Materials/Mat_Hazard_Yellow.mat", false);
-
-            // 3. Illuminated keycard intake slot with precision brass guide rollers
+            // ── Security Workstation Accessories & Conduit Routing ──
+            // Illuminated keycard intake slot with precision brass guide rollers
             Cube("Keycard_Intake_Housing", t, new Vector3(0.46f, 1.06f, 0.05f),   new Vector3(0.16f, 0.10f, 0.22f), "Assets/Materials/Mat_Generator_Panel.mat", false);
             Cube("Keycard_Intake_Bezel",   t, new Vector3(0.46f, 1.06f, -0.058f), new Vector3(0.14f, 0.06f, 0.015f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
             Cube("Keycard_Intake_Aperture",t, new Vector3(0.46f, 1.06f, -0.065f), new Vector3(0.10f, 0.012f, 0.008f), "Assets/Materials/Mat_LED_Green.mat", false);
@@ -1805,8 +1976,6 @@ namespace Sector7.EditorTools
                 motorizedComp);
 
             secTerm.LinkTactilePeripherals(keypadComp, motorizedComp, thumbComp);
-            alCol.size = new Vector3(0.25f,0.15f,0.2f);
-            alGo.AddComponent<AudioLogPlayer>();
 
             // Workstation accessories (datapad, clipboard, tools, PC tower, task lamp)
             CreateWorkstationAccessories(t);
@@ -3547,6 +3716,203 @@ namespace Sector7.EditorTools
             CreateVolumetricLightCone(t, "GodRay_HeatExchanger",
                 new Vector3(2.5f, 3.6f, 2.6f), new Vector3(70f, 0f, 0f),
                 new Color(0.35f, 0.85f, 1.0f), 3.6f, 50f, 1.1f);
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  15. KINETIC INDUSTRIAL MACHINERY: COMPRESSOR & CEILING FANS
+        // ═══════════════════════════════════════════════════════════════
+        static void CreateIndustrialCryoCompressor(Transform parent)
+        {
+            var compGo = new GameObject("Industrial_Cryo_Compressor");
+            compGo.transform.SetParent(parent, false);
+            compGo.transform.position = new Vector3(-2.8f, 0f, 7.5f);
+            var t = compGo.transform;
+
+            var blackMat  = "Assets/Materials/Mat_PowderCoat_Black.mat";
+            var chromeMat = "Assets/Materials/Mat_Chrome_PBR.mat";
+            var copperMat = "Assets/Materials/Mat_Copper_PBR.mat";
+            var brassMat  = "Assets/Materials/Mat_Brass_PBR.mat";
+            var yellowMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+
+            // Heavy industrial base skid
+            Cube("Compressor_SkidBase", t, new Vector3(0f, 0.18f, 0f), new Vector3(1.35f, 0.36f, 0.85f), blackMat, true);
+            Cube("Compressor_HazardStripe", t, new Vector3(0f, 0.05f, 0.43f), new Vector3(1.35f, 0.08f, 0.02f), yellowMat, false);
+
+            // Dual Piston Cylinders (Left & Right)
+            Cylinder("Cylinder_Housing_L", t, new Vector3(-0.32f, 0.65f, 0f), Vector3.zero, new Vector3(0.28f, 0.45f, 0.28f), blackMat, false);
+            Cylinder("Cylinder_Housing_R", t, new Vector3( 0.32f, 0.65f, 0f), Vector3.zero, new Vector3(0.28f, 0.45f, 0.28f), blackMat, false);
+
+            // Reciprocating Pistons (Piston_L & Piston_R)
+            var pLeftGo = Cylinder("Compressor_Piston_L", t, new Vector3(-0.32f, 0.92f, 0f), Vector3.zero, new Vector3(0.22f, 0.28f, 0.22f), chromeMat, false);
+            var pRightGo = Cylinder("Compressor_Piston_R", t, new Vector3( 0.32f, 0.92f, 0f), Vector3.zero, new Vector3(0.22f, 0.28f, 0.22f), chromeMat, false);
+
+            // High-Pressure Copper Manifolds & Expansion Loop
+            var manifoldList = new List<Renderer>();
+            var p1 = Pipe("Copper_Header_Bridge", t, new Vector3(-0.32f, 0.80f, 0.18f), new Vector3(0.32f, 0.80f, 0.18f), 0.07f, copperMat, false);
+            var p2 = Pipe("Copper_Expansion_Loop_1", t, new Vector3(-0.32f, 0.80f, 0.18f), new Vector3(-0.55f, 1.25f, 0.18f), 0.06f, copperMat, false);
+            var p3 = Pipe("Copper_Expansion_Loop_2", t, new Vector3(-0.55f, 1.25f, 0.18f), new Vector3( 0.55f, 1.25f, 0.18f), 0.06f, copperMat, false);
+            var p4 = Pipe("Copper_Expansion_Loop_3", t, new Vector3( 0.55f, 1.25f, 0.18f), new Vector3( 0.32f, 0.80f, 0.18f), 0.06f, copperMat, false);
+
+            if (p1 != null) manifoldList.Add(p1.GetComponent<Renderer>());
+            if (p2 != null) manifoldList.Add(p2.GetComponent<Renderer>());
+            if (p3 != null) manifoldList.Add(p3.GetComponent<Renderer>());
+            if (p4 != null) manifoldList.Add(p4.GetComponent<Renderer>());
+
+            // Automated Pressure Relief Blow-off Valve & Lever
+            Cylinder("Relief_Valve_Body", t, new Vector3(0f, 1.15f, -0.05f), Vector3.zero, new Vector3(0.14f, 0.18f, 0.14f), brassMat, false);
+            var leverPivot = new GameObject("Relief_Valve_Lever");
+            leverPivot.transform.SetParent(t, false);
+            leverPivot.transform.localPosition = new Vector3(0f, 1.22f, -0.05f);
+            Cube("Lever_Arm", leverPivot.transform, new Vector3(0f, 0.02f, 0.10f), new Vector3(0.035f, 0.035f, 0.20f), yellowMat, false);
+            Cylinder("Lever_Counterweight", leverPivot.transform, new Vector3(0f, 0.02f, 0.20f), Vector3.zero, new Vector3(0.07f, 0.05f, 0.07f), chromeMat, false);
+
+            // Dual Vertical Blow-off Stacks
+            Cylinder("BlowOff_Stack_L", t, new Vector3(-0.12f, 1.55f, -0.05f), Vector3.zero, new Vector3(0.065f, 0.45f, 0.065f), chromeMat, false);
+            Cylinder("BlowOff_Stack_R", t, new Vector3( 0.12f, 1.55f, -0.05f), Vector3.zero, new Vector3(0.065f, 0.45f, 0.065f), chromeMat, false);
+
+            // Steam Blow-off Particle System
+            var blowOffPS = MakeParticles(t, "Compressor_Relief_Steam_VFX", new Vector3(0f, 1.80f, -0.05f), new Color(0.95f, 0.98f, 1f, 0.9f), 0f);
+            var bom = blowOffPS.main;
+            bom.loop = false; bom.playOnAwake = false;
+            bom.startSize = 0.55f; bom.startSpeed = 5.5f; bom.startLifetime = 0.8f;
+            var boShape = blowOffPS.shape;
+            boShape.shapeType = ParticleSystemShapeType.Cone;
+            boShape.angle = 12f;
+            blowOffPS.transform.localEulerAngles = new Vector3(-90f, 0f, 0f); // Fires straight UP
+
+            // Cold Frost Vapor Condensation Particle System
+            var frostPS = MakeParticles(t, "Compressor_Frost_Vapor_VFX", new Vector3(0f, 0.95f, 0.18f), new Color(0.85f, 0.95f, 1.0f, 0.45f), 0f);
+            var fpm = frostPS.main;
+            fpm.loop = true; fpm.playOnAwake = true;
+            fpm.startSize = 0.4f; fpm.startSpeed = 0.35f; fpm.startLifetime = 2.2f;
+            var fpShape = frostPS.shape;
+            fpShape.shapeType = ParticleSystemShapeType.Box;
+            fpShape.scale = new Vector3(0.8f, 0.2f, 0.3f);
+
+            var blowOffFlash = AddPointLight(t, new Vector3(0f, 1.80f, -0.05f), new Color(0.7f, 0.9f, 1.0f), 0f, 4.0f, "BlowOff_Flash_Light");
+
+            var thrumSrc = MakeAudioSource(compGo, null, true);
+            var blowOffSrc = MakeAudioSource(compGo, null, false);
+
+            var comp = compGo.AddComponent<CryoCompressor>();
+            comp.Setup(pLeftGo.transform, pRightGo.transform, blowOffPS, leverPivot.transform, manifoldList.ToArray(), frostPS, thrumSrc, blowOffSrc);
+        }
+
+        static void CreateOverheadIndustrialVentilationFans(Transform root)
+        {
+            var grp = new GameObject("Facility_Overhead_Ventilation_Fans");
+            grp.transform.SetParent(root, false);
+
+            // Ceiling exhaust fans in all 5 rooms:
+            // 1. Room 1: Security Command Hub (Center x=6.0, z=-3.4, ceiling y=4.25)
+            CreateSingleIndustrialVentFan(grp.transform, "CeilingFan_Room1_Security",
+                new Vector3(6.0f, 4.00f, -3.4f), 2.2f, new Color(0.95f, 0.95f, 1.0f));
+
+            // 2. Room 2: Power Substation (Center x=-6.0, z=-3.4, ceiling y=4.25)
+            CreateSingleIndustrialVentFan(grp.transform, "CeilingFan_Room2_Power",
+                new Vector3(-6.0f, 4.00f, -3.4f), 2.0f, new Color(1.0f, 0.85f, 0.65f));
+
+            // 3. Room 3: Cryo-Cooling Lab (Center x=0.0, z=4.85, ceiling y=4.45)
+            CreateSingleIndustrialVentFan(grp.transform, "CeilingFan_Room3_Cooling",
+                new Vector3(0.0f, 4.20f, 4.85f), 2.4f, new Color(0.75f, 0.92f, 1.0f));
+
+            // 4. Room 4: Central Quantum Reactor Hub (Center x=0.0, z=-3.4, ceiling y=5.85)
+            CreateSingleIndustrialVentFan(grp.transform, "CeilingFan_Room4_Reactor",
+                new Vector3(0.0f, 5.55f, -3.4f), 2.8f, new Color(0.85f, 0.95f, 1.0f));
+
+            // 5. Room 5: Decompression Chamber (Center x=0.0, z=-12.5, ceiling y=4.00)
+            CreateSingleIndustrialVentFan(grp.transform, "CeilingFan_Room5_Decompression",
+                new Vector3(0.0f, 3.80f, -12.5f), 2.0f, new Color(1.0f, 0.65f, 0.55f));
+        }
+
+        static void CreateSingleIndustrialVentFan(
+            Transform parent,
+            string fanName,
+            Vector3 worldPos,
+            float lightIntensity,
+            Color lightColor)
+        {
+            var fanGo = new GameObject(fanName);
+            fanGo.transform.SetParent(parent, false);
+            fanGo.transform.position = worldPos;
+            var t = fanGo.transform;
+
+            var blackMat  = "Assets/Materials/Mat_PowderCoat_Black.mat";
+            var hazardMat = "Assets/Materials/Mat_Hazard_Yellow.mat";
+            var chromeMat = "Assets/Materials/Mat_Chrome_PBR.mat";
+
+            // Ceiling mounting bracket & vertical suspension column
+            Cylinder("Fan_Mount_Flange", t, new Vector3(0f, 0.20f, 0f), Vector3.zero, new Vector3(0.35f, 0.05f, 0.35f), blackMat, false);
+            Cylinder("Fan_Downrod", t, new Vector3(0f, 0.10f, 0f), Vector3.zero, new Vector3(0.08f, 0.18f, 0.08f), chromeMat, false);
+
+            // Heavy electric induction motor housing
+            Cylinder("Fan_Motor_Housing", t, Vector3.zero, Vector3.zero, new Vector3(0.42f, 0.20f, 0.42f), blackMat, false);
+            Cylinder("Fan_Motor_Ribs", t, Vector3.zero, Vector3.zero, new Vector3(0.46f, 0.12f, 0.46f), blackMat, false);
+
+            // Circular protective duct shroud (Radius 1.25m, Diameter 2.50m)
+            int shroudSegments = 12;
+            float shroudRadius = 1.25f;
+            for (int s = 0; s < shroudSegments; s++)
+            {
+                float angDeg = s * 30f;
+                float angRad = angDeg * Mathf.Deg2Rad;
+                Vector3 segPos = new Vector3(Mathf.Sin(angRad) * shroudRadius, 0f, Mathf.Cos(angRad) * shroudRadius);
+                Vector3 segRot = new Vector3(0f, angDeg, 0f);
+                Cube($"Shroud_Seg_{s}", t, segPos, segRot, new Vector3(0.05f, 0.18f, 0.66f), (s % 2 == 0) ? hazardMat : blackMat, false);
+            }
+
+            // 4 Radial support strut brackets
+            Cube("Strut_X_Pos", t, new Vector3( 0.62f, 0f, 0f), Vector3.zero, new Vector3(1.05f, 0.035f, 0.035f), blackMat, false);
+            Cube("Strut_X_Neg", t, new Vector3(-0.62f, 0f, 0f), Vector3.zero, new Vector3(1.05f, 0.035f, 0.035f), blackMat, false);
+            Cube("Strut_Z_Pos", t, new Vector3(0f, 0f,  0.62f), Vector3.zero, new Vector3(0.035f, 0.035f, 1.05f), blackMat, false);
+            Cube("Strut_Z_Neg", t, new Vector3(0f, 0f, -0.62f), Vector3.zero, new Vector3(0.035f, 0.035f, 1.05f), blackMat, false);
+
+            // ── Fan Rotor Pivot & 6 Aerodynamic Blades ───────────────────
+            var rotorPivot = new GameObject("Fan_Rotor_Pivot");
+            rotorPivot.transform.SetParent(t, false);
+            rotorPivot.transform.localPosition = new Vector3(0f, -0.06f, 0f);
+
+            // Central rotor nose hub
+            Cylinder("Rotor_Hub", rotorPivot.transform, Vector3.zero, Vector3.zero, new Vector3(0.26f, 0.10f, 0.26f), chromeMat, false);
+
+            // 6 Aerodynamic fan blades (60 degree spacing, 18 degree pitch)
+            for (int b = 0; b < 6; b++)
+            {
+                float bladeAngle = b * 60f;
+                var bladeArm = new GameObject($"Blade_Arm_{b}");
+                bladeArm.transform.SetParent(rotorPivot.transform, false);
+                bladeArm.transform.localEulerAngles = new Vector3(0f, bladeAngle, 0f);
+
+                // Blade root strut
+                Cube("Blade_Root", bladeArm.transform, new Vector3(0f, 0f, 0.22f), new Vector3(0.035f, 0.02f, 0.20f), chromeMat, false);
+                // Aerodynamic pitched paddle
+                Cube("Blade_Paddle", bladeArm.transform, new Vector3(0f, 0f, 0.62f), new Vector3(18f, 0f, 0f), new Vector3(0.22f, 0.015f, 0.65f), blackMat, false);
+                // Blade yellow tip
+                Cube("Blade_Tip", bladeArm.transform, new Vector3(0f, 0f, 0.98f), new Vector3(18f, 0f, 0f), new Vector3(0.22f, 0.016f, 0.12f), hazardMat, false);
+            }
+
+            var rotator = rotorPivot.AddComponent<KineticRotator>();
+            rotator.Setup(KineticRotator.RotationAxis.Y, 115f, 50f, 50f, true, true, Sector7AudioSynthesizer.SoundType.FanWhoosh);
+
+            // ── Downward Soft Shadow Casting Spotlight ─────────────────
+            // Positioned right above the fan rotor pointing straight down (-Y)
+            var spotGo = new GameObject("Fan_Shadow_Spotlight");
+            spotGo.transform.SetParent(t, false);
+            spotGo.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+            spotGo.transform.localEulerAngles = new Vector3(90f, 0f, 0f); // Pointing down
+
+            var spotLt = spotGo.AddComponent<Light>();
+            spotLt.type = LightType.Spot;
+            spotLt.color = lightColor;
+            spotLt.intensity = lightIntensity;
+            spotLt.range = 9.0f;
+            spotLt.spotAngle = 82f;
+            spotLt.shadows = LightShadows.Soft;
+            spotLt.shadowStrength = 0.85f;
+
+            var fanAudioSrc = MakeAudioSource(fanGo, null, true);
+            var fanComp = fanGo.AddComponent<IndustrialCeilingFan>();
+            fanComp.Setup(rotorPivot.transform, rotator, spotLt, fanAudioSrc);
         }
 
         // ═══════════════════════════════════════════════════════════════

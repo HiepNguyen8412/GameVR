@@ -22,6 +22,7 @@ namespace Sector7.Puzzles.Terminal
         [SerializeField] private SecurityKeypadConsole keypadConsole;
         [SerializeField] private MotorizedKeycardSlot motorizedSlot;
         [SerializeField] private ThumbprintScanner thumbprintScanner;
+        [SerializeField] private TerminalOSController terminalOS;
 
         [Header("Hiển thị màn hình 3D (World Space TextMesh)")]
         [SerializeField] private TextMesh screenText;
@@ -55,6 +56,7 @@ namespace Sector7.Puzzles.Terminal
             if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
             if (screenText == null) screenText = GetComponentInChildren<TextMesh>();
             if (terminalScreenRenderer == null) terminalScreenRenderer = GetComponent<Renderer>();
+            if (terminalOS == null) terminalOS = GetComponent<TerminalOSController>();
 
             UpdateScreenDisplay(true);
         }
@@ -73,7 +75,8 @@ namespace Sector7.Puzzles.Terminal
             Material offMaterial = null,
             Material lockedMaterial = null,
             Material successMaterial = null,
-            AudioSource source = null)
+            AudioSource source = null,
+            TerminalOSController os = null)
         {
             if (screenTextMesh != null) screenText = screenTextMesh;
             if (screenRenderer != null) terminalScreenRenderer = screenRenderer;
@@ -81,6 +84,7 @@ namespace Sector7.Puzzles.Terminal
             if (lockedMaterial != null) screenLockedMaterial = lockedMaterial;
             if (successMaterial != null) screenSuccessMaterial = successMaterial;
             if (source != null) audioSource = source;
+            if (os != null) terminalOS = os;
 
             UpdateScreenDisplay(true);
         }
@@ -330,6 +334,7 @@ namespace Sector7.Puzzles.Terminal
                     "GHI CHÚ BAN QUẢN LÝ: GIỮ ĐỐI TƯỢNG TRONG PHÒNG CÁCH LY\nĐỂ ĐỔ LỖI PHÁP LÝ TOÀN PHẦN.";
                 screenText.text = twistText;
                 lastScreenText = twistText;
+                terminalOS?.NotifyAccessGranted(twistText);
             }
 
             Sector7AudioSynthesizer.PlayClipOrSynth(audioSource, twistDocumentPrintSfx, Sector7AudioSynthesizer.SoundType.RadioChime);
@@ -374,7 +379,7 @@ namespace Sector7.Puzzles.Terminal
                 : (isAccessGranted ? screenSuccessMaterial : screenLockedMaterial);
             ApplyScreenMaterial(desiredMat, forceMaterialUpdate);
 
-            if (screenText == null || isAccessGranted) return;
+            if (screenText == null || isAccessGranted || terminalOS != null) return;
 
             string nextText;
             if (!hasPower)

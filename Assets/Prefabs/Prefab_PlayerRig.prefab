@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 4331300432121049548}
   - component: {fileID: 6701730174540053075}
   - component: {fileID: 4897265614491697346}
+  - component: {fileID: 8486776463738577586}
   m_Layer: 0
   m_Name: PlayerCamera
   m_TagString: Untagged
@@ -92,6 +93,31 @@ AudioListener:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3950356730282115524}
   m_Enabled: 1
+--- !u!114 &8486776463738577586
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3950356730282115524}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6971751f80099af4ead4404399a4e732, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Sector7.Core.Sector7PostProcessing
+  exposure: 1.15
+  enableACES: 1
+  enableBloom: 1
+  bloomThreshold: 0.65
+  bloomIntensity: 0.9
+  bloomRadius: 2.2
+  enableContactAO: 1
+  contactAOIntensity: 0.55
+  contactAORadius: 1.8
+  enableVignette: 1
+  vignetteIntensity: 0.32
+  vignetteSmoothness: 0.45
+  postProcessShader: {fileID: 4800000, guid: 17a1ff8cd4c031547bc50bfdb16cd1c8, type: 3}
 --- !u!1 &5152703454045221171
 GameObject:
   m_ObjectHideFlags: 0
@@ -185,8 +211,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8734953438656717619}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.1, z: -5}
+  m_LocalRotation: {x: 0, y: -0.38268346, z: 0, w: 0.9238795}
+  m_LocalPosition: {x: 5.5, y: 1.1, z: -4.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

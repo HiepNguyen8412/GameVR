@@ -2,12 +2,18 @@ using System.Collections;
 using UnityEngine;
 using Sector7.Core;
 using Sector7.Interaction;
+using Sector7.UI;
 
 namespace Sector7.Puzzles.Power
 {
     /// <summary>
-    /// Ổ cắm tiếp nhận pin của Máy phát điện phụ (Auxiliary Generator Socket).
-    /// Tự động hút snap pin khi người chơi mang pin đến gần hoặc tương tác trực tiếp.
+    /// Ổ cắm tiếp nhận pin và tủ điều khiển máy phát điện phụ (Auxiliary Generator Power Station).
+    /// Quản lý chuỗi thao tác khẩn cấp xúc giác chuẩn Half-Life: Alyx:
+    ///   1. Rút cầu chì cháy nổ -> Lắp cầu chì gốm 1000V mới
+    ///   2. Kéo cần gạt xả chốt khí nén để mở nắp khoang pin
+    ///   3. Đặt Lõi Pin Năng Lượng (Power Cell) vào khay tiếp nhận
+    ///   4. Khóa ngàm kẹp giữ pin chặt vào tiếp điểm đồng
+    ///   5. Đóng cầu dao cao thế hạng nặng (Knife Switch) -> Máy phát nổ máy xả khói mù mịt!
     /// </summary>
     public class PowerSocket : MonoBehaviour, IInteractable
     {
@@ -26,9 +32,26 @@ namespace Sector7.Puzzles.Power
         [SerializeField] private AudioClip plugInSfx;
         [SerializeField] private AudioClip generatorHumLoopSfx;
 
+        [Header("Các cơ cấu khẩn cấp liên kết")]
+        [SerializeField] private FuseItem blownFuse;
+        [SerializeField] private Transform fuseSnapPoint;
+        [SerializeField] private PneumaticLatchLever latchLever;
+        [SerializeField] private BatteryClamp batteryClamp;
+        [SerializeField] private KnifeSwitch knifeSwitch;
+
+        private bool isFuseReplaced = false;
+        private bool isLatchReleased = false;
+        private bool isCellInserted = false;
+        private bool isClampLocked = false;
         private bool isPowered = false;
 
         public bool IsPowered => isPowered;
+        public bool IsFuseReplaced => isFuseReplaced;
+        public bool IsLatchReleased => isLatchReleased;
+        public bool IsCellInserted => isCellInserted;
+        public bool IsClampLocked => isClampLocked;
+        public bool IsReadyForKnifeSwitch => isFuseReplaced && isLatchReleased && isCellInserted && isClampLocked;
+
         public bool CanInteract => !isPowered;
 
         private void Awake()
@@ -38,6 +61,18 @@ namespace Sector7.Puzzles.Power
             if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
 
             SetVisualStatus(false);
+        }
+
+        private void Start()
+        {
+            if (latchLever != null)
+            {
+                latchLever.OnLeverPulled += () => { isLatchReleased = true; };
+            }
+            if (batteryClamp != null)
+            {
+                batteryClamp.OnClampLocked += () => { isClampLocked = true; };
+            }
         }
 
         public void SetupReferences(
@@ -58,24 +93,133 @@ namespace Sector7.Puzzles.Power
             if (source != null) audioSource = source;
         }
 
+        public void LinkCrisisMechanisms(
+            FuseItem blownFuse,
+            Transform fuseSnapPoint,
+            PneumaticLatchLever lever,
+            BatteryClamp clamp,
+            KnifeSwitch switchComponent)
+        {
+            this.blownFuse = blownFuse;
+            this.fuseSnapPoint = fuseSnapPoint;
+            this.latchLever = lever;
+            this.batteryClamp = clamp;
+            this.knifeSwitch = switchComponent;
+
+            if (lever != null) lever.OnLeverPulled += () => { isLatchReleased = true; };
+            if (clamp != null) clamp.OnClampLocked += () => { isClampLocked = true; };
+        }
+
+        public void NotifyBlownFuseRemoved()
+        {
+            Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Đã tháo cầu chì hỏng. Lắp cầu chì gốm 1000V mới vào khay.", 3.0f);
+        }
+
+        public void NotifyFreshFuseInserted()
+        {
+            isFuseReplaced = true;
+            Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Cầu chì gốm 1000V đã kết nối. Tiếp tục kéo cần xả khí nén khoang pin.", 3.5f);
+        }
+
+        public string GetMissingPrerequisitesDescription()
+        {
+            if (!isFuseReplaced) return "Cần tháo cầu chì cháy và lắp cầu chì gốm 1000V mới!";
+            if (!isLatchReleased) return "Cần kéo cần gạt xả chốt khí nén khoang pin!";
+            if (!isCellInserted) return "Cần đặt Lõi Pin Năng Lượng vào ổ tiếp nhận!";
+            if (!isClampLocked) return "Cần gạt ngàm khóa chặt lõi pin!";
+            return "";
+        }
+
         public string GetPromptText()
         {
-            return isPowered ? "Máy phát: TRỰC TUYẾN" : "Ổ cắm pin phụ (Cần Lõi Pin)";
+            if (isPowered) return "Máy phát phụ: TRỰC TUYẾN (Main Bus Active)";
+
+            if (!isFuseReplaced)
+            {
+                if (FuseItem.PlayerHasFreshFuse)
+                {
+                    return "[E] Lắp Cầu Chì Gốm Mới 1000V vào khay tiếp điện";
+                }
+                return blownFuse != null && blownFuse.IsInstalledInSocket
+                    ? "Tủ điều khiển nguồn [CẢNH BÁO: Cầu chì cháy - Rút cầu chì trước]"
+                    : "[E] Lắp Cầu Chì Gốm Mới (Cần tìm cầu chì trên giá bảo trì)";
+            }
+
+            if (!isLatchReleased)
+            {
+                return "Khay tiếp nhận pin [ĐANG KHÓA KHÍ NÉN - Hãy kéo cần gạt bên cạnh]";
+            }
+
+            if (!isCellInserted)
+            {
+                return "Ổ cắm pin phụ (Cần Lõi Pin Năng Lượng)";
+            }
+
+            if (!isClampLocked)
+            {
+                return "[E] Gạt ngàm khóa giữ Lõi Pin";
+            }
+
+            return "Toàn bộ mạch đã sẵn sàng. Hãy ĐÓNG CẦU DAO CAO THẾ!";
         }
 
         public void OnInteract(PlayerInteractor interactor)
         {
             if (isPowered) return;
 
-            // Nếu người chơi đang cầm pin bằng grabber, tự động cắm vào ổ
-            if (interactor != null && interactor.Grabber != null && interactor.Grabber.IsHolding)
+            // Xử lý lắp cầu chì mới nếu người chơi đang cầm
+            if (!isFuseReplaced)
             {
-                PowerCell cell = interactor.Grabber.HeldRigidbody.GetComponent<PowerCell>();
-                if (cell != null)
+                if (FuseItem.PlayerHasFreshFuse)
                 {
-                    interactor.Grabber.ForceRelease();
-                    InsertCell(cell);
+                    FuseItem fresh = FuseItem.PlayerHeldFuse;
+                    if (fresh != null)
+                    {
+                        Transform targetSnap = fuseSnapPoint != null ? fuseSnapPoint : transform;
+                        fresh.InstallIntoSocket(targetSnap);
+                        NotifyFreshFuseInserted();
+                    }
+                    return;
                 }
+
+                Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Cần tháo cầu chì cháy và lấy cầu chì gốm mới trên kệ đồ.", 3.0f);
+                return;
+            }
+
+            if (!isLatchReleased)
+            {
+                Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Chốt khí nén đang khóa nắp khay pin. Kéo cần gạt xả khí.", 3.0f);
+                return;
+            }
+
+            // Xử lý cắm pin nếu người chơi đang cầm pin
+            if (!isCellInserted)
+            {
+                if (interactor != null && interactor.Grabber != null && interactor.Grabber.IsHolding)
+                {
+                    PowerCell cell = interactor.Grabber.HeldRigidbody.GetComponent<PowerCell>();
+                    if (cell != null)
+                    {
+                        interactor.Grabber.ForceRelease();
+                        InsertCell(cell);
+                    }
+                }
+                else
+                {
+                    Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Đặt Lõi Pin Năng Lượng vào khay tiếp nhận.", 3.0f);
+                }
+                return;
+            }
+
+            if (!isClampLocked && batteryClamp != null)
+            {
+                batteryClamp.OnInteract(interactor);
+                return;
+            }
+
+            if (knifeSwitch != null && !knifeSwitch.IsThrown)
+            {
+                Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Mạch đã kín. Gạt cầu dao cao thế để khởi động máy phát!", 3.0f);
             }
         }
 
@@ -84,12 +228,11 @@ namespace Sector7.Puzzles.Power
 
         private void OnTriggerEnter(Collider other)
         {
-            if (isPowered) return;
+            if (isPowered || isCellInserted) return;
 
             PowerCell cell = other.GetComponent<PowerCell>();
             if (cell != null && !cell.IsInserted)
             {
-                // Nếu người chơi thả pin rơi vào trigger của socket
                 PhysicsGrabber grabber = FindAnyObjectByType<PhysicsGrabber>();
                 if (grabber != null && grabber.HeldRigidbody == cell.CellRigidbody)
                 {
@@ -102,27 +245,47 @@ namespace Sector7.Puzzles.Power
 
         private void InsertCell(PowerCell cell)
         {
-            if (isPowered) return;
-            isPowered = true;
+            if (isCellInserted) return;
+            isCellInserted = true;
 
             cell.LockIntoSocket(socketSnapPoint);
 
-            StartCoroutine(PowerUpSequence());
-        }
-
-        private IEnumerator PowerUpSequence()
-        {
             if (sparkParticles != null) sparkParticles.Play();
-
             Sector7AudioSynthesizer.PlayClipOrSynth(audioSource, plugInSfx, Sector7AudioSynthesizer.SoundType.PowerPlugIn, 0.9f);
 
-            yield return new WaitForSeconds(0.4f);
+            // Cho phép khóa ngàm kẹp
+            if (batteryClamp != null)
+            {
+                batteryClamp.SetReadyToLock(true);
+            }
 
+            Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Đã đặt Lõi Pin. Gạt ngàm khóa trước khi đóng cầu dao.", 3.5f);
+        }
+
+        /// <summary>
+        /// Được KnifeSwitch gọi sau khi người chơi đóng cầu dao cao thế hoàn tất.
+        /// </summary>
+        public void TriggerGeneratorOnline()
+        {
+            if (isPowered) return;
+            isPowered = true;
+
+            StartCoroutine(GeneratorOnlineSequence());
+        }
+
+        private IEnumerator GeneratorOnlineSequence()
+        {
             SetVisualStatus(true);
 
-            Sector7AudioSynthesizer.PlayLoopOrSynth(audioSource, generatorHumLoopSfx, Sector7AudioSynthesizer.SoundType.LaserHum, 0.2f);
+            Sector7AudioSynthesizer.PlayLoopOrSynth(
+                audioSource,
+                generatorHumLoopSfx,
+                Sector7AudioSynthesizer.SoundType.LaserHum,
+                0.25f);
 
-            yield return new WaitForSeconds(0.6f);
+            yield return new WaitForSeconds(0.8f);
+
+            Sector7HUD.Instance?.ShowSubtitle("[A.R.I.A]: Máy phát phụ đã đồng bộ lưới điện. Chốt an toàn 01 giải phóng.", 4.0f);
 
             // Báo cho Game Manager mở chốt 1
             Sector7GameManager.Instance?.NotifyPowerRestored();
@@ -147,4 +310,3 @@ namespace Sector7.Puzzles.Power
         }
     }
 }
-

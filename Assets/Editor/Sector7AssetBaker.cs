@@ -37,19 +37,22 @@ namespace Sector7.EditorTools
             BakeAllTextures();
             AssetDatabase.Refresh();
 
-            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Building 22 cohesive Sci-Fi 3D OBJ models...", 0.7f);
+            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Building 27 cohesive Sci-Fi 3D OBJ models...", 0.65f);
             BakeAllModels();
             AssetDatabase.Refresh();
 
-            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Configuring 22 Built-in Standard materials...", 0.9f);
+            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Configuring Built-in Standard materials...", 0.82f);
             BakeAllMaterials();
+            AssetDatabase.Refresh();
 
-            // Prefab assembly is intentionally handled by Sector7LevelBuilder.
+            EditorUtility.DisplayProgressBar("Sector 7 Asset Baker", "Baking all 12 standalone multi-material prefabs...", 0.95f);
+            BakeAllPrefabs();
+
             EditorUtility.ClearProgressBar();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log("<color=green>[Sector 7] Baked all assets successfully: 13 WAV, Textures (PNG + TGA with Normal Maps), 22 OBJ, 22 Materials.</color>");
+            Debug.Log("<color=green>[Sector 7] Baked all assets successfully: 13 WAV, Textures, 27 OBJ models, 25 Materials, and 12 Prefabs.</color>");
         }
 
         private static void EnsureDirectories()
@@ -214,6 +217,9 @@ namespace Sector7.EditorTools
             BakeBlastDoorCautionTexture();
             BakeGeneratorPanelTexture();
             BakeFrostCryoTexture();
+            BakeWeatheredMachineryTexture();
+            BakeTechnicalDecalTexture();
+            BakeCeramicFuseTexture();
 
             AssetDatabase.Refresh();
             ConfigureAllTextureImportSettings();
@@ -231,10 +237,16 @@ namespace Sector7.EditorTools
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_BlastDoor_Caution.png", isNormal: false, isTileable: false);
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Generator_Panel.png", isNormal: false, isTileable: false);
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_FrostCryo.png", isNormal: false, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Weathered_Machinery.png", isNormal: false, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Technical_Decal.png", isNormal: false, isTileable: false);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Ceramic_Fuse.png", isNormal: false, isTileable: false);
 
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_SciFi_Floor_Normal.png", isNormal: true, isTileable: true);
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Metal_Wall_Normal.png", isNormal: true, isTileable: true);
             ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_FrostCryo_Normal.png", isNormal: true, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Weathered_Machinery_Normal.png", isNormal: true, isTileable: true);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Technical_Decal_Normal.png", isNormal: true, isTileable: false);
+            ConfigureTextureImporter($"{TEXTURE_DIR}/Tex_Ceramic_Fuse_Normal.png", isNormal: true, isTileable: false);
         }
 
         private static void ConfigureTextureImporter(string assetPath, bool isNormal, bool isTileable)
@@ -467,6 +479,11 @@ namespace Sector7.EditorTools
                 }
             }
 
+            // Photorealistic AAA Surface Weathering
+            TextureCanvas.ApplyEdgeWear(c, heights, w, h, panelFace, new Color32(160, 175, 192, 255), new Color32(20, 24, 30, 255), 404);
+            TextureCanvas.ApplyScratchMarks(c, heights, w, h, 40, new Color32(14, 18, 24, 255), new Color32(145, 155, 170, 255), 505);
+            TextureCanvas.ApplySeamGrime(c, heights, w, h, new Color32(12, 11, 10, 255), 606);
+
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_SciFi_Floor");
 
             TextureCanvas floorNorm = TextureCanvas.CreateNormalMapFromHeight(heights, w, h, 3.5f);
@@ -640,6 +657,12 @@ namespace Sector7.EditorTools
             DrawBolt(c, heights, 819, 645, 12, 8, boltSocket, boltBody, boltHighlight, w, h);
             DrawBolt(c, heights, 205, 895, 12, 8, boltSocket, boltBody, boltHighlight, w, h);
             DrawBolt(c, heights, 819, 895, 12, 8, boltSocket, boltBody, boltHighlight, w, h);
+
+            // Photorealistic AAA Weld Seam & Surface Weathering
+            TextureCanvas.DrawWeldSeam(c, heights, 0, 512, w, 512, 6, new Color32(85, 96, 112, 255), new Color32(60, 72, 92, 255), 707);
+            TextureCanvas.ApplyEdgeWear(c, heights, w, h, plateCol, new Color32(150, 162, 178, 255), new Color32(20, 24, 30, 255), 808);
+            TextureCanvas.ApplyScratchMarks(c, heights, w, h, 35, new Color32(15, 18, 22, 255), new Color32(135, 145, 160, 255), 909);
+            TextureCanvas.ApplySeamGrime(c, heights, w, h, new Color32(14, 13, 11, 255), 1010);
 
             c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Metal_Wall");
 
@@ -923,6 +946,431 @@ namespace Sector7.EditorTools
             frostNorm.SavePngAndTga($"{TEXTURE_DIR}/Tex_FrostCryo_Normal");
         }
 
+        private static void BakeWeatheredMachineryTexture()
+        {
+            const int w = 1024, h = 1024;
+            float[,] heights = new float[w, h];
+            Color32 basePaint = new Color32(42, 54, 50, 255); // Heavy industrial machine green-slate enamel
+            TextureCanvas c = new TextureCanvas(w, h, basePaint);
+
+            Color32 frameCol      = new Color32(32, 40, 38, 255);
+            Color32 seamGroove    = new Color32(12, 16, 15, 255);
+            Color32 bevelLight    = new Color32(80, 98, 92, 255);
+            Color32 bevelDark     = new Color32(18, 24, 22, 255);
+            Color32 boltSocket    = new Color32(16, 20, 18, 255);
+            Color32 boltBody      = new Color32(110, 124, 118, 255);
+            Color32 boltHighlight = new Color32(175, 192, 185, 255);
+            Color32 plateCol      = new Color32(48, 62, 58, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                int distY = Mathf.Min(y, h - 1 - y);
+                for (int x = 0; x < w; x++)
+                {
+                    int distX = Mathf.Min(x, w - 1 - x);
+                    int distBorder = Mathf.Min(distX, distY);
+
+                    float heightVal = 0.58f;
+                    Color32 col = basePaint;
+
+                    if (distBorder < 6)
+                    {
+                        heightVal = 0.12f;
+                        col = seamGroove;
+                    }
+                    else if (distBorder < 24)
+                    {
+                        float t = (distBorder - 6) / 18f;
+                        heightVal = Mathf.Lerp(0.12f, 0.72f, t);
+                        col = Color32.Lerp(bevelDark, frameCol, t);
+                    }
+                    else
+                    {
+                        int crossX = Mathf.Abs(x - 512);
+                        int crossY = Mathf.Abs(y - 512);
+                        if (crossX < 8 || crossY < 8)
+                        {
+                            heightVal = 0.18f;
+                            col = seamGroove;
+                        }
+                        else if (crossX < 18 || crossY < 18)
+                        {
+                            heightVal = 0.42f;
+                            col = bevelDark;
+                        }
+                        else
+                        {
+                            heightVal = 0.60f;
+                            col = plateCol;
+                        }
+                    }
+
+                    float noise = (TextureCanvas.Hash2D(x, y, 701) - 0.5f) * 10f;
+                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(col.r + noise), 0, 255);
+                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(col.g + noise * 1.1f), 0, 255);
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(col.b + noise * 1.05f), 0, 255);
+
+                    c.SetPixelTopDown(x, y, new Color32(r, g, b, 255));
+                    heights[x, y] = Mathf.Clamp01(heightVal + (TextureCanvas.Hash2D(x, y, 702) - 0.5f) * 0.015f);
+                }
+            }
+
+            // Quadrant 1 (TL): Stamped cooling louvers
+            TextureCanvas.DrawStampedLouvers(c, heights, 70, 70, 360, 22, 6, 12, plateCol, seamGroove, bevelLight);
+            TextureCanvas.DrawStampedLouvers(c, heights, 70, 290, 360, 22, 6, 12, plateCol, seamGroove, bevelLight);
+
+            // Quadrant 2 (TR): Maintenance hatch with weld seams and hex bolts
+            c.FillRect(560, 70, 950, 450, new Color32(40, 52, 48, 255));
+            for (int y = 70; y < 450; y++)
+            {
+                for (int x = 560; x < 950; x++)
+                {
+                    heights[x, y] = 0.52f;
+                }
+            }
+            c.DrawRectOutline(560, 70, 950, 450, 6, seamGroove);
+            TextureCanvas.DrawWeldSeam(c, heights, 560, 70, 950, 70, 6, new Color32(90, 105, 115, 255), new Color32(70, 85, 105, 255), 11);
+            TextureCanvas.DrawWeldSeam(c, heights, 560, 450, 950, 450, 6, new Color32(90, 105, 115, 255), new Color32(70, 85, 105, 255), 22);
+            TextureCanvas.DrawWeldSeam(c, heights, 560, 70, 560, 450, 6, new Color32(90, 105, 115, 255), new Color32(70, 85, 105, 255), 33);
+            TextureCanvas.DrawWeldSeam(c, heights, 950, 70, 950, 450, 6, new Color32(90, 105, 115, 255), new Color32(70, 85, 105, 255), 44);
+
+            TextureCanvas.DrawStampedHexBolt(c, heights, 600, 110, 16, 10, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 910, 110, 16, 10, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 600, 410, 16, 10, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 910, 410, 16, 10, boltSocket, boltBody, boltHighlight, w, h);
+
+            c.DrawTextCentered(755, 240, "HYDRAULIC MANIFOLD 3000 PSI", 2, new Color32(180, 195, 190, 255), 1);
+            c.DrawTextCentered(755, 270, "INSPECTION PORT - S7-04", 1, new Color32(140, 155, 150, 255), 1);
+
+            // Quadrant 3 (BL): Diamond non-slip tread plate + hazard corner
+            for (int y = 560; y < 940; y += 24)
+            {
+                for (int x = 80; x < 460; x += 24)
+                {
+                    c.DrawLine(x, y, x + 16, y + 16, 3, new Color32(65, 80, 74, 255));
+                    c.DrawLine(x + 16, y, x, y + 16, 3, new Color32(65, 80, 74, 255));
+                    for (int dy = 0; dy < 16; dy++)
+                    {
+                        for (int dx = 0; dx < 16; dx++)
+                        {
+                            if (x + dx < w && y + dy < h) heights[x + dx, y + dy] = 0.68f;
+                        }
+                    }
+                }
+            }
+            for (int y = 840; y < 960; y++)
+            {
+                for (int x = 60; x < 240; x++)
+                {
+                    if ((x + y) / 20 % 2 == 0) c.SetPixelTopDown(x, y, new Color32(230, 175, 15, 255));
+                    else c.SetPixelTopDown(x, y, new Color32(20, 24, 22, 255));
+                }
+            }
+
+            // Quadrant 4 (BR): Circular pipe flange with radial hex bolts
+            int cx = 755, cy = 755;
+            c.FillCircle(cx, cy, 180, new Color32(50, 65, 60, 255));
+            for (int dy = -180; dy <= 180; dy++)
+            {
+                for (int dx = -180; dx <= 180; dx++)
+                {
+                    int px = cx + dx;
+                    int py = cy + dy;
+                    if (px < 0 || px >= w || py < 0 || py >= h) continue;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d <= 180)
+                    {
+                        if (d > 100) heights[px, py] = 0.72f;
+                        else heights[px, py] = 0.20f;
+                    }
+                }
+            }
+            c.FillCircle(cx, cy, 100, seamGroove);
+            for (int b = 0; b < 8; b++)
+            {
+                float ang = b * (Mathf.PI * 2f / 8f);
+                int bx = Mathf.RoundToInt(cx + Mathf.Cos(ang) * 140f);
+                int by = Mathf.RoundToInt(cy + Mathf.Sin(ang) * 140f);
+                TextureCanvas.DrawStampedHexBolt(c, heights, bx, by, 15, 9, boltSocket, boltBody, boltHighlight, w, h);
+            }
+            for (int bx = 60; bx < w; bx += 80)
+            {
+                TextureCanvas.DrawStampedHexBolt(c, heights, bx, 20, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+                TextureCanvas.DrawStampedHexBolt(c, heights, bx, h - 20, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+            }
+            for (int by = 60; by < h; by += 80)
+            {
+                TextureCanvas.DrawStampedHexBolt(c, heights, 20, by, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+                TextureCanvas.DrawStampedHexBolt(c, heights, w - 20, by, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+            }
+
+            // Surface Weathering
+            TextureCanvas.ApplyEdgeWear(c, heights, w, h, basePaint, new Color32(165, 178, 172, 255), new Color32(24, 28, 26, 255), 707);
+            TextureCanvas.ApplyScratchMarks(c, heights, w, h, 50, new Color32(16, 20, 18, 255), new Color32(150, 162, 158, 255), 808);
+            TextureCanvas.ApplySeamGrime(c, heights, w, h, new Color32(14, 13, 11, 255), 909);
+
+            c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Weathered_Machinery");
+            TextureCanvas machNorm = TextureCanvas.CreateNormalMapFromHeight(heights, w, h, 3.8f);
+            machNorm.SavePngAndTga($"{TEXTURE_DIR}/Tex_Weathered_Machinery_Normal");
+        }
+
+        private static void BakeTechnicalDecalTexture()
+        {
+            const int w = 1024, h = 1024;
+            float[,] heights = new float[w, h];
+            Color32 bgSlate = new Color32(24, 26, 30, 255);
+            TextureCanvas c = new TextureCanvas(w, h, bgSlate);
+
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    heights[x, y] = 0.50f;
+
+            Color32 boltSocket    = new Color32(18, 20, 22, 255);
+            Color32 boltBody      = new Color32(140, 145, 150, 255);
+            Color32 boltHighlight = new Color32(200, 205, 210, 255);
+
+            // QUADRANT 1 (TL): OSHA HIGH VOLTAGE DANGER PLACARD
+            c.FillRect(24, 24, 488, 488, new Color32(32, 34, 38, 255));
+            c.DrawRectOutline(24, 24, 488, 488, 5, new Color32(80, 85, 92, 255));
+            for (int y = 24; y < 488; y++)
+                for (int x = 24; x < 488; x++)
+                    heights[x, y] = 0.65f;
+
+            TextureCanvas.DrawStampedHexBolt(c, heights, 48, 48, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 464, 48, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 48, 464, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 464, 464, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+
+            Color32 dangerRed = new Color32(215, 35, 20, 255);
+            c.FillRect(44, 44, 468, 130, dangerRed);
+            c.DrawRectOutline(44, 44, 468, 130, 3, Color.white);
+            c.DrawTextCentered(256, 60, "DANGER", 5, Color.white, 2);
+
+            TextureCanvas.DrawWarningTriangle(c, heights, 125, 230, 80, new Color32(245, 195, 10, 255), Color.black, 4);
+            TextureCanvas.DrawLightningBolt(c, heights, 125, 230, 48, Color.black);
+
+            c.DrawText(195, 180, "HIGH VOLTAGE", 3, Color.white, 2);
+            c.DrawText(195, 220, "10,000 VOLTS AC", 2, new Color32(245, 195, 10, 255), 1);
+            c.DrawText(195, 250, "AUTHORIZED ONLY", 2, Color.white, 1);
+            c.DrawTextCentered(256, 310, "LOCKOUT / TAGOUT REQUIRED", 2, Color.white, 1);
+            c.DrawTextCentered(256, 345, "BEFORE ENTERING SUBSTATION", 2, Color.white, 1);
+            c.DrawTextCentered(256, 385, "SECTOR 7 POWER DISTRIBUTION", 2, new Color32(245, 195, 10, 255), 1);
+            c.DrawTextCentered(256, 425, "WILL CAUSE SEVERE BURNS OR DEATH", 1, Color.white, 1);
+
+            // QUADRANT 2 (TR): RADIATION & BIOHAZARD PLACARD
+            Color32 warnYellow = new Color32(245, 195, 10, 255);
+            c.FillRect(536, 24, 1000, 488, warnYellow);
+            for (int y = 24; y < 488; y++)
+                for (int x = 536; x < 1000; x++)
+                    heights[x, y] = 0.65f;
+
+            for (int y = 24; y < 488; y++)
+            {
+                for (int x = 536; x < 1000; x++)
+                {
+                    int borderDist = Mathf.Min(Mathf.Min(x - 536, 1000 - x), Mathf.Min(y - 24, 488 - y));
+                    if (borderDist < 18)
+                    {
+                        if ((x + y) / 16 % 2 == 0) c.SetPixelTopDown(x, y, Color.black);
+                        else c.SetPixelTopDown(x, y, warnYellow);
+                    }
+                }
+            }
+
+            TextureCanvas.DrawStampedHexBolt(c, heights, 560, 48, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 976, 48, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 560, 464, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 976, 464, 12, 7, boltSocket, boltBody, boltHighlight, w, h);
+
+            c.DrawTextCentered(768, 55, "CAUTION: RADIATION", 3, Color.black, 2);
+            c.DrawTextCentered(768, 95, "CLASS 4 IONIZING FIELD", 2, Color.black, 1);
+
+            TextureCanvas.DrawRadiationTrefoil(c, heights, 660, 210, 60, Color.black);
+            TextureCanvas.DrawBiohazardSymbol(c, heights, 876, 210, 60, Color.black);
+
+            c.DrawTextCentered(768, 295, "SECTOR 7 QUARANTINE ACTIVE", 2, Color.black, 1);
+            c.DrawTextCentered(768, 330, "DOSIMETER & SUIT MANDATORY", 2, Color.black, 1);
+            c.DrawTextCentered(768, 365, "AIRBORNE PATHOGEN LEVEL 5", 2, Color.black, 1);
+            c.DrawTextCentered(768, 400, "DECONTAMINATION PURGE UPON EXIT", 2, Color.black, 1);
+            c.DrawTextCentered(768, 435, "ARIA PROTOCOL: PURGE S7-BIO", 1, Color.black, 1);
+
+            // QUADRANT 3 (BL): MIL-SPEC EQUIPMENT SPECIFICATION PLATE
+            Color32 aluFace = new Color32(200, 206, 214, 255);
+            c.FillRect(24, 536, 488, 1000, aluFace);
+            c.DrawRectOutline(24, 536, 488, 1000, 4, new Color32(80, 85, 95, 255));
+            for (int y = 536; y < 1000; y++)
+                for (int x = 24; x < 488; x++)
+                    heights[x, y] = 0.62f;
+
+            TextureCanvas.DrawStampedHexBolt(c, heights, 48, 560, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 464, 560, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 48, 976, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 464, 976, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+
+            c.DrawText(50, 560, "UNITED AEROSPACE - SECTOR 7", 2, Color.black, 1);
+            c.DrawText(50, 595, "EQUIPMENT: POWER CONVERTER SUBSTATION", 1, Color.black, 1);
+            c.DrawText(50, 620, "MODEL:     APD-8800-MK4 HEAVY", 2, Color.black, 1);
+            c.DrawText(50, 650, "SERIAL NO: S7-8842-RX-B-2049", 2, Color.black, 1);
+            c.DrawText(50, 685, "RATED VOLTAGE:  480V 3PH 60Hz 1200A", 1, Color.black, 1);
+            c.DrawText(50, 710, "CRYO PRESSURE:  77K / 3500 PSI LN2", 1, Color.black, 1);
+            c.DrawText(50, 735, "MFG DATE: 2049-11-04  EXP: 2099-12", 1, Color.black, 1);
+
+            TextureCanvas.DrawBarcode(c, heights, 50, 765, 240, 55, 303, Color.black);
+            for (int my = 0; my < 12; my++)
+            {
+                for (int mx = 0; mx < 12; mx++)
+                {
+                    if (TextureCanvas.Hash2D(mx, my, 888) > 0.45f)
+                    {
+                        c.FillRect(325 + mx * 5, 765 + my * 5, 325 + (mx + 1) * 5, 765 + (my + 1) * 5, Color.black);
+                    }
+                }
+            }
+
+            c.DrawCircleOutline(410, 915, 45, 3, new Color32(195, 35, 25, 255));
+            c.DrawTextCentered(410, 895, "QC PASS", 2, new Color32(195, 35, 25, 255), 1);
+            c.DrawTextCentered(410, 925, "ENG #09", 1, new Color32(195, 35, 25, 255), 1);
+
+            // QUADRANT 4 (BR): CRISIS EMERGENCY OVERRIDE & FLOW STENCILS
+            c.FillRect(536, 536, 1000, 1000, new Color32(30, 32, 36, 255));
+            c.DrawRectOutline(536, 536, 1000, 1000, 4, dangerRed);
+            for (int y = 536; y < 1000; y++)
+                for (int x = 536; x < 1000; x++)
+                    heights[x, y] = 0.65f;
+
+            TextureCanvas.DrawStampedHexBolt(c, heights, 560, 560, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 976, 560, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 560, 976, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+            TextureCanvas.DrawStampedHexBolt(c, heights, 976, 976, 10, 6, boltSocket, boltBody, boltHighlight, w, h);
+
+            c.DrawTextCentered(768, 565, "EMERGENCY MANUAL OVERRIDE", 2, warnYellow, 1);
+            c.DrawText(560, 610, "1. REPLACE BLOWN CERAMIC FUSE", 2, Color.white, 1);
+            c.DrawText(560, 645, "2. ROTATE STEAM VALVE 3 TURNS", 2, Color.white, 1);
+            c.DrawText(560, 680, "3. ALIGN LASER OPTICAL GIMBAL", 2, Color.white, 1);
+            c.DrawText(560, 715, "4. ENTER KEYPAD CODE 7429", 2, warnYellow, 1);
+            c.DrawText(560, 750, "5. DECOMPRESS PURGE CHAMBER", 2, Color.white, 1);
+
+            TextureCanvas.DrawArrow(c, heights, 570, 810, 720, 810, 14, warnYellow);
+            c.DrawText(740, 800, "COOLANT FLUSH ->", 2, warnYellow, 1);
+
+            c.DrawText(560, 850, "NO STEP / DANGER ZONE", 2, dangerRed, 1);
+            c.DrawText(560, 885, "MAX SYSTEM PRESSURE 500 BAR", 2, warnYellow, 1);
+            c.DrawText(560, 920, "O2 CONCENTRATION LEVEL 21%", 2, Color.white, 1);
+
+            TextureCanvas.ApplyEdgeWear(c, heights, w, h, bgSlate, new Color32(180, 190, 200, 255), new Color32(20, 22, 24, 255), 303);
+            TextureCanvas.ApplyScratchMarks(c, heights, w, h, 40, new Color32(14, 16, 18, 255), new Color32(170, 175, 180, 255), 404);
+
+            c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Technical_Decal");
+            TextureCanvas decalNorm = TextureCanvas.CreateNormalMapFromHeight(heights, w, h, 3.5f);
+            decalNorm.SavePngAndTga($"{TEXTURE_DIR}/Tex_Technical_Decal_Normal");
+        }
+
+        private static void BakeCeramicFuseTexture()
+        {
+            const int w = 1024, h = 512;
+            float[,] heights = new float[w, h];
+            TextureCanvas c = new TextureCanvas(w, h, new Color32(236, 234, 226, 255));
+
+            Color32 brassBase      = new Color32(208, 162, 58, 255);
+            Color32 brassDark      = new Color32(130, 95, 30, 255);
+            Color32 brassHighlight = new Color32(245, 215, 120, 255);
+            Color32 seamGroove     = new Color32(16, 18, 20, 255);
+            Color32 navyText       = new Color32(18, 28, 48, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                float yNorm = (float)y / h;
+                float cylShade = Mathf.Sin(yNorm * Mathf.PI);
+
+                for (int x = 0; x < w; x++)
+                {
+                    float heightVal;
+                    Color32 col;
+
+                    if (x < 240 || x > 784)
+                    {
+                        heightVal = 0.82f;
+                        bool isKnurled = (x >= 40 && x <= 190) || (x >= 834 && x <= 984);
+                        if (isKnurled)
+                        {
+                            int modX = x % 10;
+                            int modY = y % 10;
+                            bool diamond = (modX + modY == 9) || (modX - modY == 0);
+                            if (diamond)
+                            {
+                                heightVal = 0.88f;
+                                col = brassHighlight;
+                            }
+                            else
+                            {
+                                heightVal = 0.74f;
+                                col = brassDark;
+                            }
+                        }
+                        else
+                        {
+                            col = Color32.Lerp(brassDark, brassHighlight, cylShade);
+                        }
+
+                        if (Mathf.Abs(x - 240) < 6 || Mathf.Abs(x - 784) < 6)
+                        {
+                            heightVal = 0.35f;
+                            col = seamGroove;
+                        }
+                    }
+                    else
+                    {
+                        heightVal = 0.70f;
+                        byte shade = (byte)Mathf.Clamp(Mathf.RoundToInt(210f + cylShade * 42f), 0, 255);
+                        col = new Color32(shade, (byte)Mathf.Max(0, shade - 2), (byte)Mathf.Max(0, shade - 10), 255);
+                    }
+
+                    float noise = (TextureCanvas.Hash2D(x, y, 505) - 0.5f) * 6f;
+                    byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(col.r + noise), 0, 255);
+                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(col.g + noise), 0, 255);
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(col.b + noise), 0, 255);
+
+                    c.SetPixelTopDown(x, y, new Color32(r, g, b, 255));
+                    heights[x, y] = Mathf.Clamp01(heightVal + (TextureCanvas.Hash2D(x, y, 506) - 0.5f) * 0.012f);
+                }
+            }
+
+            c.FillCircle(512, 130, 22, new Color32(225, 30, 20, 255));
+            c.DrawCircleOutline(512, 130, 22, 3, new Color32(70, 75, 80, 255));
+            for (int dy = -22; dy <= 22; dy++)
+            {
+                for (int dx = -22; dx <= 22; dx++)
+                {
+                    if (dx * dx + dy * dy <= 484) heights[512 + dx, 130 + dy] = 0.62f;
+                }
+            }
+
+            c.DrawTextCentered(512, 200, "BUSSMANN HRC HEAVY-DUTY", 2, navyText, 1);
+            c.DrawTextCentered(512, 235, "MODEL: S7-CRYO-FUSE-100", 2, navyText, 1);
+            c.DrawTextCentered(512, 270, "RATED: 600V AC / 100A FAST-ACTING", 2, navyText, 1);
+            c.DrawTextCentered(512, 310, "INTERRUPTING CAP: 200kA RMS SYM", 1, navyText, 1);
+            c.DrawTextCentered(512, 335, "SECTOR 7 CRYO SUBSTATION BUSS", 1, navyText, 1);
+            c.DrawTextCentered(512, 360, "MANUFACTURED TO MIL-SPEC F-15160", 1, navyText, 1);
+
+            for (int y = 195; y < 380; y++)
+            {
+                for (int x = 320; x < 704; x++)
+                {
+                    Color32 px = c.GetPixelTopDown(x, y);
+                    if (px.r < 50 && px.b > 30)
+                    {
+                        heights[x, y] = 0.76f;
+                    }
+                }
+            }
+
+            TextureCanvas.ApplyScratchMarks(c, heights, w, h, 25, new Color32(40, 30, 10, 255), new Color32(240, 220, 140, 255), 909);
+
+            c.SavePngAndTga($"{TEXTURE_DIR}/Tex_Ceramic_Fuse");
+            TextureCanvas fuseNorm = TextureCanvas.CreateNormalMapFromHeight(heights, w, h, 3.2f);
+            fuseNorm.SavePngAndTga($"{TEXTURE_DIR}/Tex_Ceramic_Fuse_Normal");
+        }
+
         // ==========================================
         // 3. COHESIVE SCI-FI 3D OBJ MODELS (22)
         // ==========================================
@@ -954,6 +1402,13 @@ namespace Sector7.EditorTools
             BuildOverheadGantry($"{MODEL_DIR}/Model_OverheadGantry.obj");
             BuildCableTray($"{MODEL_DIR}/Model_CableTray.obj");
             BuildFireExtinguisher($"{MODEL_DIR}/Model_FireExtinguisher.obj");
+
+            // Tactile interaction props with smoothed normals and micro-bevels
+            BuildFuse($"{MODEL_DIR}/Model_Fuse.obj");
+            BuildFuseBlown($"{MODEL_DIR}/Model_Fuse_Blown.obj");
+            BuildKnifeSwitch($"{MODEL_DIR}/Model_KnifeSwitch.obj");
+            BuildSteamValve($"{MODEL_DIR}/Model_SteamValve.obj");
+            BuildKeypadConsole($"{MODEL_DIR}/Model_KeypadConsole.obj");
         }
 
         private static void BuildPowerCell(string path)
@@ -3519,6 +3974,431 @@ namespace Sector7.EditorTools
             b.Save(path);
         }
 
+        private static void BuildFuse(string path)
+        {
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Heavy Industrial Ceramic Cartridge Fuse (Intact)");
+            Vector4 ceramicUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 brassUv = new Vector4(0.20f, 0.75f, 0.40f, 0.95f);
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 copperUv = new Vector4(0.50f, 0.50f, 0.80f, 0.80f);
+            Vector4 redUv = new Vector4(0.00f, 0.00f, 0.10f, 0.10f);
+
+            // Object 1: Ceramic Cartridge Body
+            b.BeginObject("Fuse_CeramicBody");
+            // Heavy ceramic barrel
+            b.AddBeveledCylinderY(0f, 0f, -0.045f, 0.045f, 0.022f, 0.002f, 24, 0f, false, false, ceramicUv);
+            // Label / spec band recess in center
+            b.AddCylinderY(0f, 0f, -0.020f, 0.020f, 0.0224f, 0.0224f, 24, 0f, false, false, darkUv);
+            // Glazed ring shoulders
+            b.AddTorusY(0f, -0.035f, 0f, 0.0222f, 0.0012f, 24, 8);
+            b.AddTorusY(0f, 0.035f, 0f, 0.0222f, 0.0012f, 24, 8);
+            // Sight window aperture frame
+            b.AddBoxUniformUv(-0.008f, -0.015f, 0.020f, 0.008f, 0.015f, 0.0228f, darkUv);
+
+            // Object 2: Brass End Caps & Terminal Blades
+            b.BeginObject("Fuse_BrassCaps");
+            // Lower brass end cap with beveled rim
+            b.AddBeveledCylinderY(0f, 0f, -0.075f, -0.045f, 0.024f, 0.003f, 24, 0f, true, false, brassUv);
+            // Lower ferrule crimp ring
+            b.AddTorusY(0f, -0.048f, 0f, 0.0245f, 0.0015f, 24, 8);
+            // Lower terminal contact blade tab (heavy brass knife blade)
+            b.AddBeveledBox(-0.0035f, -0.098f, -0.015f, 0.0035f, -0.075f, 0.015f, 0.001f, brassUv);
+            // Mounting bolt hole through lower blade
+            b.AddCylinderX(-0.086f, 0f, -0.004f, 0.004f, 0.0035f, 0.0035f, 12, 0f, true, true, darkUv);
+
+            // Upper brass end cap with beveled rim
+            b.AddBeveledCylinderY(0f, 0f, 0.045f, 0.075f, 0.024f, 0.003f, 24, 0f, false, true, brassUv);
+            // Upper ferrule crimp ring
+            b.AddTorusY(0f, 0.048f, 0f, 0.0245f, 0.0015f, 24, 8);
+            // Upper terminal contact blade tab
+            b.AddBeveledBox(-0.0035f, 0.075f, -0.015f, 0.0035f, 0.098f, 0.015f, 0.001f, brassUv);
+            // Mounting bolt hole through upper blade
+            b.AddCylinderX(0.086f, 0f, -0.004f, 0.004f, 0.0035f, 0.0035f, 12, 0f, true, true, darkUv);
+
+            // Knurled tactile grip ridges around brass caps
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i * Mathf.PI * 2f / 16f;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                b.AddBoxUniformUv(ca * 0.024f - 0.001f, -0.070f, sa * 0.024f - 0.001f,
+                                  ca * 0.024f + 0.001f, -0.052f, sa * 0.024f + 0.001f, brassUv);
+                b.AddBoxUniformUv(ca * 0.024f - 0.001f, 0.052f, sa * 0.024f - 0.001f,
+                                  ca * 0.024f + 0.001f, 0.070f, sa * 0.024f + 0.001f, brassUv);
+            }
+
+            // Object 3: Fuse Element (Intact silver/copper element wire & status indicator)
+            b.BeginObject("Fuse_Element");
+            // Visible fuse element strip inside sight window
+            b.AddBeveledBox(-0.002f, -0.038f, 0.016f, 0.002f, 0.038f, 0.019f, 0.0006f, copperUv);
+            // Calibrated constriction notches on element strip
+            b.AddBeveledBox(-0.003f, -0.004f, 0.015f, 0.003f, 0.004f, 0.020f, 0.0005f, copperUv);
+            // Intact flush spring indicator pin at top cap
+            b.AddBeveledCylinderY(0f, 0f, 0.075f, 0.080f, 0.006f, 0.001f, 16, 0f, false, true, redUv);
+
+            b.Save(path);
+        }
+
+        private static void BuildFuseBlown(string path)
+        {
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Heavy Industrial Ceramic Cartridge Fuse (Blown & Charred)");
+            Vector4 ceramicUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 brassUv = new Vector4(0.20f, 0.75f, 0.40f, 0.95f);
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 copperUv = new Vector4(0.50f, 0.50f, 0.80f, 0.80f);
+            Vector4 redUv = new Vector4(0.00f, 0.00f, 0.10f, 0.10f);
+
+            // Object 1: Ceramic Cartridge Body
+            b.BeginObject("Fuse_CeramicBody");
+            // Heavy ceramic barrel
+            b.AddBeveledCylinderY(0f, 0f, -0.045f, 0.045f, 0.022f, 0.002f, 24, 0f, false, false, ceramicUv);
+            // Label band
+            b.AddCylinderY(0f, 0f, -0.020f, 0.020f, 0.0224f, 0.0224f, 24, 0f, false, false, darkUv);
+            b.AddTorusY(0f, -0.035f, 0f, 0.0222f, 0.0012f, 24, 8);
+            b.AddTorusY(0f, 0.035f, 0f, 0.0222f, 0.0012f, 24, 8);
+            // Sight window aperture frame
+            b.AddBoxUniformUv(-0.008f, -0.015f, 0.020f, 0.008f, 0.015f, 0.0228f, darkUv);
+
+            // Object 2: Brass End Caps & Terminal Blades (Heat-discolored)
+            b.BeginObject("Fuse_BrassCaps");
+            b.AddBeveledCylinderY(0f, 0f, -0.075f, -0.045f, 0.024f, 0.003f, 24, 0f, true, false, brassUv);
+            b.AddTorusY(0f, -0.048f, 0f, 0.0245f, 0.0015f, 24, 8);
+            b.AddBeveledBox(-0.0035f, -0.098f, -0.015f, 0.0035f, -0.075f, 0.015f, 0.001f, brassUv);
+            b.AddCylinderX(-0.086f, 0f, -0.004f, 0.004f, 0.0035f, 0.0035f, 12, 0f, true, true, darkUv);
+
+            b.AddBeveledCylinderY(0f, 0f, 0.045f, 0.075f, 0.024f, 0.003f, 24, 0f, false, true, brassUv);
+            b.AddTorusY(0f, 0.048f, 0f, 0.0245f, 0.0015f, 24, 8);
+            b.AddBeveledBox(-0.0035f, 0.075f, -0.015f, 0.0035f, 0.098f, 0.015f, 0.001f, brassUv);
+            b.AddCylinderX(0.086f, 0f, -0.004f, 0.004f, 0.0035f, 0.0035f, 12, 0f, true, true, darkUv);
+
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i * Mathf.PI * 2f / 16f;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                b.AddBoxUniformUv(ca * 0.024f - 0.001f, -0.070f, sa * 0.024f - 0.001f,
+                                  ca * 0.024f + 0.001f, -0.052f, sa * 0.024f + 0.001f, brassUv);
+                b.AddBoxUniformUv(ca * 0.024f - 0.001f, 0.052f, sa * 0.024f - 0.001f,
+                                  ca * 0.024f + 0.001f, 0.070f, sa * 0.024f + 0.001f, brassUv);
+            }
+
+            // Object 3: Charred Scorch Marks & Vaporized Element & Popped Indicator Pin
+            b.BeginObject("Fuse_Scorch");
+            // Heavy black blast scorch marks around cartridge midsection
+            b.AddCylinderY(0f, 0f, -0.028f, 0.028f, 0.0227f, 0.0227f, 24, 0f, false, false, darkUv);
+            // Secondary scorch plume expanding toward upper cap
+            b.AddCylinderY(0f, 0f, 0.028f, 0.048f, 0.0232f, 0.0245f, 24, 0f, false, false, darkUv);
+            // Ruptured/vaporized element wire stubs (melted beads at ends with void in center)
+            b.AddBeveledBox(-0.002f, -0.038f, 0.016f, 0.002f, -0.012f, 0.019f, 0.0006f, darkUv);
+            b.AddDomeY(0f, -0.012f, 0.0175f, 0.0035f, 0.003f, true, 4, 8, darkUv);
+            b.AddBeveledBox(-0.002f, 0.012f, 0.016f, 0.002f, 0.038f, 0.019f, 0.0006f, darkUv);
+            b.AddDomeY(0f, 0.012f, 0.0175f, 0.0035f, 0.003f, false, 4, 8, darkUv);
+            // Popped/extended red trip indicator pin showing fuse has blown
+            b.AddBeveledCylinderY(0f, 0f, 0.075f, 0.096f, 0.006f, 0.001f, 16, 0f, false, true, redUv);
+            // Blackened charred tip on popped pin
+            b.AddCylinderY(0f, 0f, 0.093f, 0.096f, 0.0062f, 0.0062f, 16, 0f, false, true, darkUv);
+
+            b.Save(path);
+        }
+
+        private static void BuildKnifeSwitch(string path)
+        {
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Dual-Blade High-Voltage Knife Switch");
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 copperUv = new Vector4(0.50f, 0.50f, 0.80f, 0.80f);
+            Vector4 brassUv = new Vector4(0.20f, 0.75f, 0.40f, 0.95f);
+            Vector4 redUv = new Vector4(0.00f, 0.00f, 0.10f, 0.10f);
+            Vector4 ceramicUv = new Vector4(0.08f, 0.60f, 0.92f, 0.72f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
+
+            // Object 1: Base Slate / Phenolic Insulator Slab
+            b.BeginObject("KnifeSwitch_Base");
+            // Heavy beveled mounting base slab
+            b.AddBeveledBox(-0.14f, -0.19f, -0.030f, 0.14f, 0.19f, 0.0f, 0.005f, darkUv);
+            // 4 Corner wall standoff mounting lugs
+            float[] cx = { -0.115f, 0.115f };
+            float[] cy = { -0.165f, 0.165f };
+            foreach (float x in cx)
+            {
+                foreach (float y in cy)
+                {
+                    b.AddBeveledCylinderZ(x, y, -0.045f, -0.030f, 0.014f, 0.002f, 16, 0f, true, false, darkUv);
+                    b.AddCylinderZ(x, y, -0.045f, -0.025f, 0.006f, 0.006f, 12, 0f, true, true, brassUv);
+                }
+            }
+            // Warning hazard banner decal placard
+            b.AddBoxUniformUv(-0.08f, -0.180f, 0.001f, 0.08f, -0.155f, 0.003f, hazardUv);
+
+            // Object 2: Arc Chute Barriers (Ceramic flashover dividers)
+            b.BeginObject("KnifeSwitch_ArcBarriers");
+            // 3 Heavy vertical insulating fins separating Phase A, Phase B, and outer perimeter
+            float[] barrierX = { -0.125f, 0.0f, 0.125f };
+            foreach (float bx in barrierX)
+            {
+                b.AddBeveledBox(bx - 0.005f, -0.13f, 0.0f, bx + 0.005f, 0.17f, 0.135f, 0.002f, ceramicUv);
+                for (int r = 0; r < 4; r++)
+                {
+                    float ry = -0.08f + r * 0.06f;
+                    b.AddBeveledBox(bx - 0.008f, ry - 0.006f, 0.03f, bx + 0.008f, ry + 0.006f, 0.12f, 0.001f, ceramicUv);
+                }
+            }
+
+            // Object 3: Copper Contact Jaws (Stationary)
+            b.BeginObject("KnifeSwitch_CopperJaws");
+            float[] phaseX = { -0.062f, 0.062f };
+            foreach (float px in phaseX)
+            {
+                // Lower hinge pivot pedestal
+                b.AddBeveledBox(px - 0.016f, -0.130f, 0.001f, px + 0.016f, -0.080f, 0.036f, 0.002f, copperUv);
+                // Hinge pivot cheeks
+                b.AddBeveledBox(px - 0.016f, -0.080f, 0.008f, px - 0.007f, -0.050f, 0.036f, 0.002f, copperUv);
+                b.AddBeveledBox(px + 0.007f, -0.080f, 0.008f, px + 0.016f, -0.050f, 0.036f, 0.002f, copperUv);
+
+                // Upper stationary contact jaws (dual spring-loaded copper leaves)
+                b.AddBeveledBox(px - 0.016f, 0.070f, 0.001f, px + 0.016f, 0.120f, 0.036f, 0.002f, copperUv);
+                // Left contact clip leaf
+                b.AddBeveledBox(px - 0.015f, 0.120f, 0.010f, px - 0.006f, 0.155f, 0.034f, 0.0015f, copperUv);
+                // Right contact clip leaf
+                b.AddBeveledBox(px + 0.006f, 0.120f, 0.010f, px + 0.015f, 0.155f, 0.034f, 0.0015f, copperUv);
+                // Arc quenching flare horns
+                b.AddBeveledBox(px - 0.020f, 0.150f, 0.008f, px - 0.010f, 0.168f, 0.036f, 0.001f, copperUv);
+                b.AddBeveledBox(px + 0.010f, 0.150f, 0.008f, px + 0.020f, 0.168f, 0.036f, 0.001f, copperUv);
+
+                // Cable terminal lugs (lower and upper)
+                b.AddBeveledCylinderY(px, 0.018f, -0.160f, -0.130f, 0.012f, 0.002f, 16, 0f, true, true, copperUv);
+                b.AddBeveledCylinderY(px, 0.018f, 0.120f, 0.150f, 0.012f, 0.002f, 16, 0f, true, true, copperUv);
+            }
+
+            // Object 4: Movable Knife Blades (Hinged at y = -0.065, z = 0.022)
+            b.BeginObject("KnifeSwitch_Blades");
+            foreach (float px in phaseX)
+            {
+                b.AddBeveledBox(px - 0.005f, -0.065f, 0.014f, px + 0.005f, 0.148f, 0.030f, 0.0015f, copperUv);
+            }
+
+            // Object 5: Insulated Red Throw Handle & Cross Tie Bar
+            b.BeginObject("KnifeSwitch_Handle");
+            // Insulated phenolic tie-bar spanning across both knife blades
+            b.AddBeveledBox(-0.078f, 0.100f, 0.028f, 0.078f, 0.128f, 0.046f, 0.0025f, darkUv);
+            // Handle mounting ferrule collar
+            b.AddBeveledCylinderZ(0f, 0.114f, 0.046f, 0.070f, 0.018f, 0.002f, 16, 0f, false, true, darkUv);
+            // Handguard safety rim
+            b.AddBeveledCylinderZ(0f, 0.114f, 0.070f, 0.078f, 0.032f, 0.002f, 20, 0f, true, true, redUv);
+            // Main ergonomic contoured throw grip handle (safety red)
+            b.AddBeveledCylinderZ(0f, 0.114f, 0.078f, 0.180f, 0.020f, 0.003f, 20, 0f, false, true, redUv);
+            // Ergonomic finger grooves around handle
+            for (int g = 0; g < 3; g++)
+            {
+                float gz = 0.098f + g * 0.024f;
+                b.AddTorusZ(0f, 0.114f, gz, 0.0205f, 0.0025f, 20, 8);
+            }
+            // Rounded pommel end-cap
+            b.AddDomeZ(0f, 0.114f, 0.180f, 0.020f, 0.012f, true, 4, 16, redUv);
+
+            // Object 6: Hardware Fasteners & Springs
+            b.BeginObject("KnifeSwitch_Hardware");
+            foreach (float px in phaseX)
+            {
+                // Hinge cross-pin through blade pivot
+                b.AddBeveledCylinderX(-0.065f, 0.022f, px - 0.022f, px + 0.022f, 0.005f, 0.001f, 12, 0f, true, true, brassUv);
+                // Jaw tension leaf spring
+                b.AddBeveledCylinderX(0.135f, 0.022f, px - 0.022f, px + 0.022f, 0.004f, 0.001f, 12, 0f, true, true, brassUv);
+                // Hex terminal clamping bolts
+                b.AddBeveledCylinderZ(px, -0.145f, 0.028f, 0.038f, 0.007f, 0.001f, 6, 0f, true, true, brassUv);
+                b.AddBeveledCylinderZ(px, 0.135f, 0.028f, 0.038f, 0.007f, 0.001f, 6, 0f, true, true, brassUv);
+            }
+
+            b.Save(path);
+        }
+
+        private static void BuildSteamValve(string path)
+        {
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Heavy Industrial 4-Spoke Cast-Iron Steam Valve");
+            Vector4 redUv = new Vector4(0.00f, 0.00f, 0.10f, 0.10f);
+            Vector4 brassUv = new Vector4(0.20f, 0.75f, 0.40f, 0.95f);
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 chromeUv = new Vector4(0.85f, 0.85f, 0.95f, 0.95f);
+
+            // Object 1: Cast-Iron 4-Spoke Handwheel
+            b.BeginObject("SteamValve_Wheel");
+            // Heavy outer torus wheel rim (Z-facing)
+            b.AddTorusZ(0f, 0f, 0.165f, 0.120f, 0.014f, 32, 12);
+            // 8 Tactile finger grip scallops around the rim
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI * 2f / 8f;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                b.AddDomeZ(ca * 0.120f, sa * 0.120f, 0.178f, 0.011f, 0.004f, true, 4, 12, redUv);
+            }
+
+            // Central wheel hub boss
+            b.AddBeveledCylinderZ(0f, 0f, 0.148f, 0.180f, 0.036f, 0.003f, 24, 0f, true, true, redUv);
+
+            // 4 Heavy cast-iron spokes at 0, 90, 180, 270 degrees
+            b.AddBeveledBox(0.030f, -0.012f, 0.156f, 0.110f, 0.012f, 0.174f, 0.002f, redUv);
+            b.AddBeveledBox(-0.110f, -0.012f, 0.156f, -0.030f, 0.012f, 0.174f, 0.002f, redUv);
+            b.AddBeveledBox(-0.012f, 0.030f, 0.156f, 0.012f, 0.110f, 0.174f, 0.002f, redUv);
+            b.AddBeveledBox(-0.012f, -0.110f, 0.156f, 0.012f, -0.030f, 0.174f, 0.002f, redUv);
+
+            // Embossed directional arrow indicators on spokes:
+            // "OPEN <-"
+            b.AddExtrudedTriangleZ(new Vector2(-0.020f, 0.075f), new Vector2(-0.005f, 0.088f), new Vector2(-0.005f, 0.062f), 0.174f, 0.180f);
+            b.AddBeveledBox(-0.005f, 0.070f, 0.174f, 0.025f, 0.080f, 0.180f, 0.0008f, chromeUv);
+            // "SHUT ->"
+            b.AddExtrudedTriangleZ(new Vector2(0.020f, -0.075f), new Vector2(0.005f, -0.062f), new Vector2(0.005f, -0.088f), 0.174f, 0.180f);
+            b.AddBeveledBox(-0.025f, -0.080f, 0.174f, 0.005f, -0.070f, 0.180f, 0.0008f, chromeUv);
+
+            // Object 2: Acme Threaded Brass Rising Stem
+            b.BeginObject("SteamValve_Stem");
+            b.AddCylinderZ(0f, 0f, 0.020f, 0.200f, 0.014f, 0.014f, 24, 0f, false, true, brassUv);
+            // 18 Acme screw threads
+            for (int t = 0; t < 18; t++)
+            {
+                float tz = 0.032f + t * 0.007f;
+                b.AddTorusZ(0f, 0f, tz, 0.0148f, 0.0018f, 20, 6);
+            }
+
+            // Object 3: Valve Bonnet & Packing Gland Yoke Body
+            b.BeginObject("SteamValve_Bonnet");
+            b.AddBeveledCylinderZ(0f, 0f, 0.0f, 0.028f, 0.088f, 0.004f, 24, 0f, true, true, darkUv);
+            for (int bIdx = 0; bIdx < 6; bIdx++)
+            {
+                float ba = bIdx * Mathf.PI * 2f / 6f;
+                float bx = Mathf.Cos(ba) * 0.072f;
+                float by = Mathf.Sin(ba) * 0.072f;
+                b.AddBeveledCylinderZ(bx, by, 0.024f, 0.038f, 0.007f, 0.001f, 6, 0f, true, true, chromeUv);
+            }
+            b.AddCylinderZ(0f, 0f, 0.028f, 0.075f, 0.052f, 0.038f, 24, 0f, false, true, darkUv);
+            b.AddBeveledCylinderZ(0f, 0f, 0.070f, 0.095f, 0.040f, 0.003f, 24, 0f, true, true, darkUv);
+
+            b.AddBeveledBox(-0.052f, -0.016f, 0.075f, -0.034f, 0.016f, 0.150f, 0.002f, darkUv);
+            b.AddBeveledBox(0.034f, -0.016f, 0.075f, 0.052f, 0.016f, 0.150f, 0.002f, darkUv);
+            b.AddBeveledBox(-0.052f, -0.022f, 0.140f, 0.052f, 0.022f, 0.152f, 0.002f, darkUv);
+
+            // Object 4: Hardware: Gland Follower, Eyebolts, & Stem Locknut
+            b.BeginObject("SteamValve_Hardware");
+            b.AddBeveledBox(-0.045f, -0.018f, 0.092f, 0.045f, 0.018f, 0.104f, 0.002f, darkUv);
+            b.AddBeveledCylinderZ(-0.036f, 0f, 0.070f, 0.115f, 0.004f, 0.001f, 12, 0f, true, true, chromeUv);
+            b.AddBeveledCylinderZ(-0.036f, 0f, 0.102f, 0.114f, 0.007f, 0.001f, 6, 0f, true, true, brassUv);
+            b.AddBeveledCylinderZ(0.036f, 0f, 0.070f, 0.115f, 0.004f, 0.001f, 12, 0f, true, true, chromeUv);
+            b.AddBeveledCylinderZ(0.036f, 0f, 0.102f, 0.114f, 0.007f, 0.001f, 6, 0f, true, true, brassUv);
+
+            b.AddBeveledCylinderZ(0f, 0f, 0.180f, 0.198f, 0.022f, 0.002f, 6, 0f, true, true, brassUv);
+            b.AddBeveledCylinderZ(0f, 0f, 0.178f, 0.181f, 0.026f, 0.001f, 20, 0f, true, true, brassUv);
+
+            b.Save(path);
+        }
+
+        private static void BuildKeypadConsole(string path)
+        {
+            ObjMeshBuilder b = new ObjMeshBuilder("Sector 7 Industrial Security Keypad Console");
+            Vector4 darkUv = new Vector4(0.01f, 0.01f, 0.04f, 0.04f);
+            Vector4 rubberUv = new Vector4(0.05f, 0.05f, 0.15f, 0.15f);
+            Vector4 greenUv = new Vector4(0.10f, 0.80f, 0.20f, 0.90f);
+            Vector4 redUv = new Vector4(0.00f, 0.00f, 0.10f, 0.10f);
+            Vector4 hazardUv = new Vector4(0.00f, 0.00f, 1.00f, 0.16f);
+            Vector4 chromeUv = new Vector4(0.85f, 0.85f, 0.95f, 0.95f);
+            Vector4 brassUv = new Vector4(0.20f, 0.75f, 0.40f, 0.95f);
+
+            // Object 1: Housing & Angled Chassis
+            b.BeginObject("Keypad_Housing");
+            b.AddBeveledBox(-0.130f, -0.170f, -0.020f, 0.130f, 0.170f, 0.0f, 0.004f, darkUv);
+            b.AddBeveledBox(-0.125f, -0.165f, 0.0f, 0.125f, 0.0f, 0.042f, 0.004f, darkUv);
+            b.AddBeveledBox(-0.125f, 0.0f, 0.0f, 0.125f, 0.165f, 0.075f, 0.004f, darkUv);
+
+            float[] scx = { -0.110f, 0.110f };
+            float[] scy = { -0.150f, 0.145f };
+            foreach (float sx in scx)
+            {
+                foreach (float sy in scy)
+                {
+                    float sz = sy > 0f ? 0.075f : 0.042f;
+                    b.AddBeveledCylinderZ(sx, sy, sz - 0.006f, sz + 0.001f, 0.0055f, 0.001f, 12, 0f, true, true, darkUv);
+                    b.AddCylinderZ(sx, sy, sz - 0.006f, sz - 0.001f, 0.0035f, 0.0035f, 6, 0f, true, true, chromeUv);
+                }
+            }
+            b.AddBeveledCylinderY(0f, 0.015f, -0.205f, -0.165f, 0.020f, 0.002f, 16, 0f, true, true, brassUv);
+            b.AddCylinderY(0f, 0.015f, -0.180f, -0.170f, 0.024f, 0.024f, 6, 0f, true, true, brassUv);
+
+            // Object 2: LED Readout Display & Hooded Sunvisor
+            b.BeginObject("Keypad_Display");
+            b.AddBeveledBox(-0.095f, 0.065f, 0.070f, 0.095f, 0.148f, 0.096f, 0.003f, darkUv);
+            b.AddBoxUniformUv(-0.085f, 0.075f, 0.075f, 0.085f, 0.138f, 0.078f, darkUv);
+
+            void AddSegment(float sx, float sy, float sw, float sh)
+            {
+                b.AddBeveledBox(sx - sw * 0.5f, sy - sh * 0.5f, 0.078f,
+                                sx + sw * 0.5f, sy + sh * 0.5f, 0.082f, 0.0006f, greenUv);
+            }
+
+            void Draw7Segment(float dx, float dy, bool a, bool bSeg, bool c, bool d, bool e, bool fSeg, bool g)
+            {
+                float wH = 0.018f, hH = 0.003f;
+                float wV = 0.003f, hV = 0.014f;
+                float dY = 0.013f, dX = 0.009f;
+                if (a) AddSegment(dx, dy + dY * 2f, wH, hH);
+                if (bSeg) AddSegment(dx + dX, dy + dY, wV, hV);
+                if (c) AddSegment(dx + dX, dy - dY, wV, hV);
+                if (d) AddSegment(dx, dy - dY * 2f, wH, hH);
+                if (e) AddSegment(dx - dX, dy - dY, wV, hV);
+                if (fSeg) AddSegment(dx - dX, dy + dY, wV, hV);
+                if (g) AddSegment(dx, dy, wH, hH);
+            }
+
+            // Display "7 4 2 9"
+            Draw7Segment(-0.055f, 0.106f, true, true, true, false, false, false, false);
+            Draw7Segment(-0.018f, 0.106f, false, true, true, false, false, true, true);
+            Draw7Segment( 0.018f, 0.106f, true, true, false, true, true, false, true);
+            Draw7Segment( 0.055f, 0.106f, true, true, true, true, false, true, true);
+
+            b.AddBeveledCylinderZ(0.076f, 0.125f, 0.076f, 0.082f, 0.0035f, 0.001f, 12, 0f, true, true, redUv);
+            b.AddBeveledCylinderZ(0.076f, 0.088f, 0.076f, 0.082f, 0.0035f, 0.001f, 12, 0f, true, true, greenUv);
+
+            // Object 3: Tactile 3D Number Buttons (1-9 and 0)
+            b.BeginObject("Keypad_Keys");
+            float[] colX = { -0.056f, 0.0f, 0.056f };
+            float[] rowY = { 0.022f, -0.025f, -0.072f };
+            for (int r = 0; r < 3; r++)
+            {
+                float ky = rowY[r];
+                float kz = ky > 0f ? 0.054f : (ky > -0.05f ? 0.046f : 0.038f);
+                for (int c = 0; c < 3; c++)
+                {
+                    float kx = colX[c];
+                    b.AddBoxUniformUv(kx - 0.021f, ky - 0.017f, kz - 0.002f, kx + 0.021f, ky + 0.017f, kz + 0.001f, darkUv);
+                    b.AddBeveledBox(kx - 0.019f, ky - 0.015f, kz, kx + 0.019f, ky + 0.015f, kz + 0.011f, 0.002f, rubberUv);
+                    if (r == 1 && c == 1)
+                    {
+                        b.AddBeveledCylinderZ(kx, ky, kz + 0.011f, kz + 0.0135f, 0.002f, 0.0005f, 8, 0f, true, true, chromeUv);
+                    }
+                }
+            }
+            float k0y = -0.119f;
+            float k0z = 0.030f;
+            b.AddBoxUniformUv(0f - 0.021f, k0y - 0.017f, k0z - 0.002f, 0f + 0.021f, k0y + 0.017f, k0z + 0.001f, darkUv);
+            b.AddBeveledBox(0f - 0.019f, k0y - 0.015f, k0z, 0f + 0.019f, k0y + 0.015f, k0z + 0.011f, 0.002f, rubberUv);
+
+            // Object 4: Special Action Key: CLEAR (Hazard Yellow)
+            b.BeginObject("Keypad_Key_Clear");
+            float kcy = -0.119f;
+            float kcz = 0.030f;
+            b.AddBoxUniformUv(-0.056f - 0.021f, kcy - 0.017f, kcz - 0.002f, -0.056f + 0.021f, kcy + 0.017f, kcz + 0.001f, darkUv);
+            b.AddBeveledBox(-0.056f - 0.019f, kcy - 0.015f, kcz, -0.056f + 0.019f, kcy + 0.015f, kcz + 0.012f, 0.002f, hazardUv);
+
+            // Object 5: Special Action Key: ENTER (Safety Green)
+            b.BeginObject("Keypad_Key_Enter");
+            float key = -0.119f;
+            float kez = 0.030f;
+            b.AddBoxUniformUv(0.056f - 0.021f, key - 0.017f, kez - 0.002f, 0.056f + 0.021f, key + 0.017f, kez + 0.001f, darkUv);
+            b.AddBeveledBox(0.056f - 0.019f, key - 0.015f, kez, 0.056f + 0.019f, key + 0.015f, kez + 0.012f, 0.002f, greenUv);
+
+            // Object 6: Stainless Steel Perimeter Bezel & Biometric Sensor Platen
+            b.BeginObject("Keypad_Bezel");
+            b.AddBeveledBox(-0.118f, -0.158f, 0.010f, 0.118f, 0.158f, 0.022f, 0.003f, chromeUv);
+            b.AddBeveledBox(0.088f, -0.060f, 0.038f, 0.116f, -0.005f, 0.048f, 0.002f, darkUv);
+            b.AddBeveledBox(0.091f, -0.056f, 0.047f, 0.113f, -0.009f, 0.050f, 0.001f, greenUv);
+
+            b.Save(path);
+        }
+
         // ==========================================
         // 4. BUILT-IN STANDARD PBR MATERIALS (22)
         // ==========================================
@@ -3693,6 +4573,40 @@ namespace Sector7.EditorTools
                 SetSmoothness(mat, 0.25f);
                 ConfigureNormalMap(mat, $"{TEXTURE_DIR}/Tex_FrostCryo_Normal.png", new Vector2(4f, 4f), 1.0f);
             });
+
+            // Specialized Tactile & Weathered Materials (worker-art-pbr)
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Ceramic_Fuse.mat", standardShader, mat =>
+            {
+                ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_Ceramic_Fuse.png", 0.65f, 0.88f);
+                ConfigureNormalMap(mat, $"{TEXTURE_DIR}/Tex_Ceramic_Fuse_Normal.png", new Vector2(1f, 1f), 1.1f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Ceramic_Fuse_Blown.mat", standardShader, mat =>
+            {
+                ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_Ceramic_Fuse.png", 0.35f, 0.25f);
+                mat.color = new Color(0.22f, 0.20f, 0.18f); // Charred scorched body
+                ConfigureNormalMap(mat, $"{TEXTURE_DIR}/Tex_Ceramic_Fuse_Normal.png", new Vector2(1f, 1f), 1.1f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_CastIron_Valve.mat", standardShader, mat =>
+            {
+                ClearEmission(mat);
+                mat.color = new Color(0.82f, 0.12f, 0.10f);
+                SetMetallic(mat, 0.28f);
+                SetSmoothness(mat, 0.58f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Weathered_Machinery.mat", standardShader, mat =>
+            {
+                ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_Weathered_Machinery.png", 0.82f, 0.62f);
+                ConfigureNormalMap(mat, $"{TEXTURE_DIR}/Tex_Weathered_Machinery_Normal.png", new Vector2(1f, 1f), 1.2f);
+            });
+
+            CreateOrUpdateMaterial($"{MATERIAL_DIR}/Mat_Technical_Decal.mat", standardShader, mat =>
+            {
+                ConfigureTexturedStandard(mat, $"{TEXTURE_DIR}/Tex_Technical_Decal.png", 0.35f, 0.65f);
+                ConfigureNormalMap(mat, $"{TEXTURE_DIR}/Tex_Technical_Decal_Normal.png", new Vector2(1f, 1f), 1.0f);
+            });
         }
 
         private static Texture2D ConfigureTexturedStandard(Material mat, string texturePath, float metallic, float smoothness)
@@ -3831,7 +4745,10 @@ namespace Sector7.EditorTools
                 { 'Y', new byte[] { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 } },
                 { 'Z', new byte[] { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F } },
                 { 'k', new byte[] { 0x10, 0x10, 0x12, 0x14, 0x18, 0x14, 0x12 } },
-                { 'v', new byte[] { 0x00, 0x00, 0x11, 0x11, 0x11, 0x0A, 0x04 } }
+                { 'v', new byte[] { 0x00, 0x00, 0x11, 0x11, 0x11, 0x0A, 0x04 } },
+                { ',', new byte[] { 0x00, 0x00, 0x00, 0x00, 0x0C, 0x04, 0x08 } },
+                { '=', new byte[] { 0x00, 0x1F, 0x00, 0x1F, 0x00, 0x00, 0x00 } },
+                { '%', new byte[] { 0x19, 0x19, 0x02, 0x04, 0x08, 0x13, 0x13 } }
             };
 
             public TextureCanvas(int width, int height, Color32 background)
@@ -4088,6 +5005,374 @@ namespace Sector7.EditorTools
                     bw.Write(bgr);
                 }
             }
+
+            public static void DrawStampedHexBolt(TextureCanvas c, float[,] heights, int cx, int cy, int socketR, int boltR, Color32 socketCol, Color32 bodyCol, Color32 highlightCol, int w, int h)
+            {
+                float rSocket2 = socketR * socketR;
+                float rBolt2 = boltR * boltR;
+                for (int dy = -socketR; dy <= socketR; dy++)
+                {
+                    for (int dx = -socketR; dx <= socketR; dx++)
+                    {
+                        int px = cx + dx;
+                        int py = cy + dy;
+                        if (px < 0 || px >= w || py < 0 || py >= h) continue;
+
+                        float d2 = dx * dx + dy * dy;
+                        if (d2 <= rSocket2)
+                        {
+                            float ax = Mathf.Abs(dx);
+                            float ay = Mathf.Abs(dy);
+                            bool inHex = (ax <= boltR * 0.866f) && (ax * 0.5f + ay * 0.866f <= boltR * 0.866f);
+
+                            if (inHex)
+                            {
+                                float dome = 1.0f - (d2 / rBolt2) * 0.35f;
+                                heights[px, py] = Mathf.Clamp01(0.68f + dome * 0.28f);
+
+                                float lightDot = (-dx - dy) / (Mathf.Sqrt(d2) + 0.1f);
+                                Color32 boltCol = (lightDot > 0.3f)
+                                    ? Color32.Lerp(bodyCol, highlightCol, lightDot)
+                                    : Color32.Lerp(socketCol, bodyCol, Mathf.Clamp01(lightDot + 0.7f));
+                                c.SetPixelTopDown(px, py, boltCol);
+                            }
+                            else
+                            {
+                                heights[px, py] = 0.25f;
+                                c.SetPixelTopDown(px, py, socketCol);
+                            }
+                        }
+                    }
+                }
+            }
+
+            public static void DrawStampedLouvers(TextureCanvas c, float[,] heights, int x0, int y0, int lw, int lh, int count, int gap, Color32 baseCol, Color32 slotCol, Color32 highlightCol)
+            {
+                for (int k = 0; k < count; k++)
+                {
+                    int lTop = y0 + k * (lh + gap);
+                    for (int ly = 0; ly < lh; ly++)
+                    {
+                        int py = lTop + ly;
+                        float yNorm = (float)ly / lh;
+                        float hVal = Mathf.Lerp(0.18f, 0.82f, yNorm);
+                        Color32 col = (yNorm < 0.25f)
+                            ? slotCol
+                            : ((yNorm > 0.85f) ? highlightCol : Color32.Lerp(baseCol, highlightCol, yNorm * 0.5f));
+
+                        for (int lx = 0; lx < lw; lx++)
+                        {
+                            int px = x0 + lx;
+                            if (px < 0 || px >= c.Width || py < 0 || py >= c.Height) continue;
+
+                            float endDist = Mathf.Min(lx, lw - 1 - lx);
+                            float taper = Mathf.Clamp01(endDist / 6.0f);
+
+                            heights[px, py] = Mathf.Lerp(0.50f, hVal, taper);
+                            c.SetPixelTopDown(px, py, Color32.Lerp(baseCol, col, taper));
+                        }
+                    }
+                }
+            }
+
+            public static void DrawWeldSeam(TextureCanvas c, float[,] heights, int x0, int y0, int x1, int y1, int beadRadius, Color32 weldSteel, Color32 heatTint, int seed)
+            {
+                float dx = x1 - x0;
+                float dy = y1 - y0;
+                float len = Mathf.Sqrt(dx * dx + dy * dy);
+                int steps = Mathf.Max(1, Mathf.RoundToInt(len / (beadRadius * 0.65f)));
+
+                for (int i = 0; i <= steps; i++)
+                {
+                    float t = (float)i / steps;
+                    float jitterX = (Hash2D(i, seed, 77) - 0.5f) * (beadRadius * 0.4f);
+                    float jitterY = (Hash2D(i, seed, 88) - 0.5f) * (beadRadius * 0.4f);
+                    float cx = x0 + dx * t + jitterX;
+                    float cy = y0 + dy * t + jitterY;
+                    float curRadius = beadRadius * (0.85f + Hash2D(i, seed, 99) * 0.35f);
+                    float r2 = curRadius * curRadius;
+
+                    int minX = Mathf.Max(0, Mathf.FloorToInt(cx - curRadius - 2f));
+                    int maxX = Mathf.Min(c.Width - 1, Mathf.CeilToInt(cx + curRadius + 2f));
+                    int minY = Mathf.Max(0, Mathf.FloorToInt(cy - curRadius - 2f));
+                    int maxY = Mathf.Min(c.Height - 1, Mathf.CeilToInt(cy + curRadius + 2f));
+
+                    for (int py = minY; py <= maxY; py++)
+                    {
+                        float distY = py - cy;
+                        for (int px = minX; px <= maxX; px++)
+                        {
+                            float distX = px - cx;
+                            float d2 = distX * distX + distY * distY;
+                            if (d2 <= r2)
+                            {
+                                float dNorm = Mathf.Sqrt(d2) / curRadius;
+                                float ripple = 1.0f - dNorm * dNorm;
+                                float existingH = heights[px, py];
+                                float newH = 0.55f + ripple * 0.35f;
+                                if (newH > existingH) heights[px, py] = newH;
+
+                                Color32 col = (dNorm > 0.70f)
+                                    ? Color32.Lerp(weldSteel, heatTint, (dNorm - 0.70f) / 0.30f)
+                                    : weldSteel;
+                                c.SetPixelTopDown(px, py, col);
+                            }
+                        }
+                    }
+                }
+            }
+
+            public static void ApplyEdgeWear(TextureCanvas c, float[,] heights, int w, int h, Color32 paintCol, Color32 bareMetal, Color32 darkPrimer, int seed)
+            {
+                for (int y = 1; y < h - 1; y++)
+                {
+                    for (int x = 1; x < w - 1; x++)
+                    {
+                        float curH = heights[x, y];
+                        float grad = Mathf.Abs(heights[x + 1, y] - curH) +
+                                     Mathf.Abs(heights[x - 1, y] - curH) +
+                                     Mathf.Abs(heights[x, y + 1] - curH) +
+                                     Mathf.Abs(heights[x, y - 1] - curH);
+
+                        if (grad > 0.12f)
+                        {
+                            float noise = Hash2D(x, y, seed);
+                            if (noise > 0.45f)
+                            {
+                                if (noise > 0.75f)
+                                {
+                                    c.SetPixelTopDown(x, y, bareMetal);
+                                    heights[x, y] = Mathf.Max(0.15f, curH - 0.04f);
+                                }
+                                else
+                                {
+                                    c.SetPixelTopDown(x, y, darkPrimer);
+                                    heights[x, y] = Mathf.Max(0.12f, curH - 0.06f);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            public static void ApplyScratchMarks(TextureCanvas c, float[,] heights, int w, int h, int numScratches, Color32 scratchDark, Color32 scratchBright, int seed)
+            {
+                for (int s = 0; s < numScratches; s++)
+                {
+                    float sx = Hash2D(s, seed, 101) * (w - 40) + 20;
+                    float sy = Hash2D(s, seed, 102) * (h - 40) + 20;
+                    float angle = Hash2D(s, seed, 103) * Mathf.PI * 2f;
+                    float length = 15f + Hash2D(s, seed, 104) * 55f;
+
+                    float ex = sx + Mathf.Cos(angle) * length;
+                    float ey = sy + Mathf.Sin(angle) * length;
+
+                    int steps = Mathf.Max(2, Mathf.RoundToInt(length * 1.5f));
+                    for (int i = 0; i <= steps; i++)
+                    {
+                        float t = (float)i / steps;
+                        int px = Mathf.RoundToInt(Mathf.Lerp(sx, ex, t));
+                        int py = Mathf.RoundToInt(Mathf.Lerp(sy, ey, t));
+                        if (px < 0 || px >= w || py < 0 || py >= h) continue;
+
+                        heights[px, py] = Mathf.Max(0.1f, heights[px, py] - 0.05f);
+                        c.SetPixelTopDown(px, py, scratchDark);
+
+                        int hx = px + 1;
+                        if (hx < w)
+                        {
+                            c.SetPixelTopDown(hx, py, scratchBright);
+                            heights[hx, py] = Mathf.Clamp01(heights[hx, py] + 0.03f);
+                        }
+                    }
+                }
+            }
+
+            public static void ApplySeamGrime(TextureCanvas c, float[,] heights, int w, int h, Color32 grimeCol, int seed)
+            {
+                for (int y = 0; y < h; y++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        float curH = heights[x, y];
+                        if (curH < 0.35f)
+                        {
+                            float grimeFactor = (0.35f - curH) / 0.35f;
+                            float noise = Hash2D(x, y, seed);
+                            if (noise < grimeFactor * 0.85f)
+                            {
+                                Color32 existing = c.GetPixelTopDown(x, y);
+                                c.SetPixelTopDown(x, y, Color32.Lerp(existing, grimeCol, grimeFactor * 0.75f));
+                            }
+                        }
+                    }
+                }
+            }
+
+            public static void DrawWarningTriangle(TextureCanvas c, float[,] heights, int cx, int cy, int size, Color32 fillColor, Color32 borderColor, int borderThick)
+            {
+                float th = size * 0.866f;
+                Vector2 p0 = new Vector2(cx, cy - th * 0.6f);
+                Vector2 p1 = new Vector2(cx - size * 0.5f, cy + th * 0.4f);
+                Vector2 p2 = new Vector2(cx + size * 0.5f, cy + th * 0.4f);
+
+                c.FillTriangle(p0, p1, p2, borderColor);
+                c.DrawLine(p0.x, p0.y, p1.x, p1.y, borderThick * 2, borderColor);
+                c.DrawLine(p1.x, p1.y, p2.x, p2.y, borderThick * 2, borderColor);
+                c.DrawLine(p2.x, p2.y, p0.x, p0.y, borderThick * 2, borderColor);
+
+                float innerScale = (size - borderThick * 4f) / (float)size;
+                Vector2 center = (p0 + p1 + p2) / 3f;
+                Vector2 ip0 = center + (p0 - center) * innerScale;
+                Vector2 ip1 = center + (p1 - center) * innerScale;
+                Vector2 ip2 = center + (p2 - center) * innerScale;
+                c.FillTriangle(ip0, ip1, ip2, fillColor);
+
+                int minX = Mathf.Max(0, Mathf.FloorToInt(p1.x));
+                int maxX = Mathf.Min(c.Width - 1, Mathf.CeilToInt(p2.x));
+                int minY = Mathf.Max(0, Mathf.FloorToInt(p0.y));
+                int maxY = Mathf.Min(c.Height - 1, Mathf.CeilToInt(p1.y));
+                for (int y = minY; y <= maxY; y++)
+                    for (int x = minX; x <= maxX; x++)
+                        heights[x, y] = 0.72f;
+            }
+
+            public static void DrawLightningBolt(TextureCanvas c, float[,] heights, int cx, int cy, int size, Color32 boltColor)
+            {
+                float hs = size * 0.5f;
+                Vector2[] pts = new Vector2[]
+                {
+                    new Vector2(cx + hs * 0.15f, cy - hs),
+                    new Vector2(cx - hs * 0.45f, cy + hs * 0.05f),
+                    new Vector2(cx - hs * 0.05f, cy + hs * 0.05f),
+                    new Vector2(cx - hs * 0.25f, cy + hs),
+                    new Vector2(cx + hs * 0.45f, cy - hs * 0.05f),
+                    new Vector2(cx + hs * 0.05f, cy - hs * 0.05f)
+                };
+
+                c.FillTriangle(pts[0], pts[1], pts[2], boltColor);
+                c.FillTriangle(pts[2], pts[3], pts[4], boltColor);
+                c.FillTriangle(pts[2], pts[4], pts[5], boltColor);
+
+                int minX = Mathf.Max(0, Mathf.FloorToInt(cx - hs));
+                int maxX = Mathf.Min(c.Width - 1, Mathf.CeilToInt(cx + hs));
+                int minY = Mathf.Max(0, Mathf.FloorToInt(cy - hs));
+                int maxY = Mathf.Min(c.Height - 1, Mathf.CeilToInt(cy + hs));
+                for (int y = minY; y <= maxY; y++)
+                    for (int x = minX; x <= maxX; x++)
+                        heights[x, y] = 0.78f;
+            }
+
+            public static void DrawRadiationTrefoil(TextureCanvas c, float[,] heights, int cx, int cy, int radius, Color32 symbolColor)
+            {
+                float rCenter = radius * 0.25f;
+                float rInner = radius * 0.35f;
+                float rOuter = radius * 0.95f;
+
+                c.FillCircle(cx, cy, rCenter, symbolColor);
+
+                for (int b = 0; b < 3; b++)
+                {
+                    float centerAng = b * (Mathf.PI * 2f / 3f) - Mathf.PI * 0.5f;
+
+                    for (int dy = -radius; dy <= radius; dy++)
+                    {
+                        for (int dx = -radius; dx <= radius; dx++)
+                        {
+                            int px = cx + dx;
+                            int py = cy + dy;
+                            if (px < 0 || px >= c.Width || py < 0 || py >= c.Height) continue;
+
+                            float d = Mathf.Sqrt(dx * dx + dy * dy);
+                            if (d >= rInner && d <= rOuter)
+                            {
+                                float ang = Mathf.Atan2(dy, dx);
+                                float diff = Mathf.DeltaAngle(centerAng * Mathf.Rad2Deg, ang * Mathf.Rad2Deg);
+                                if (Mathf.Abs(diff) <= 30f)
+                                {
+                                    c.SetPixelTopDown(px, py, symbolColor);
+                                    heights[px, py] = 0.75f;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            public static void DrawBiohazardSymbol(TextureCanvas c, float[,] heights, int cx, int cy, int radius, Color32 symbolColor)
+            {
+                float ringDist = radius * 0.45f;
+                float ringR = radius * 0.48f;
+                float ringThick = radius * 0.12f;
+
+                for (int b = 0; b < 3; b++)
+                {
+                    float ang = b * (Mathf.PI * 2f / 3f) - Mathf.PI * 0.5f;
+                    int rcx = Mathf.RoundToInt(cx + Mathf.Cos(ang) * ringDist);
+                    int rcy = Mathf.RoundToInt(cy + Mathf.Sin(ang) * ringDist);
+                    c.DrawCircleOutline(rcx, rcy, ringR, ringThick, symbolColor);
+                }
+
+                c.DrawCircleOutline(cx, cy, radius * 0.35f, ringThick * 0.8f, symbolColor);
+                c.FillCircle(cx, cy, radius * 0.12f, symbolColor);
+
+                for (int dy = -radius; dy <= radius; dy++)
+                {
+                    for (int dx = -radius; dx <= radius; dx++)
+                    {
+                        int px = cx + dx;
+                        int py = cy + dy;
+                        if (px >= 0 && px < c.Width && py >= 0 && py < c.Height)
+                        {
+                            if (dx * dx + dy * dy <= radius * radius) heights[px, py] = 0.75f;
+                        }
+                    }
+                }
+            }
+
+            public static void DrawBarcode(TextureCanvas c, float[,] heights, int x, int y, int bw, int bh, int seed, Color32 barColor)
+            {
+                int curX = x;
+                int endX = x + bw;
+                int idx = 0;
+                while (curX < endX)
+                {
+                    int barW = Mathf.RoundToInt(2 + Hash2D(idx, seed, 909) * 6);
+                    bool isBar = Hash2D(idx, seed, 101) > 0.4f;
+                    if (isBar)
+                    {
+                        c.FillRect(curX, y, Mathf.Min(endX, curX + barW), y + bh, barColor);
+                        for (int by = y; by < y + bh; by++)
+                        {
+                            for (int bx = curX; bx < Mathf.Min(endX, curX + barW); bx++)
+                            {
+                                if (bx < c.Width && by < c.Height) heights[bx, by] = 0.55f;
+                            }
+                        }
+                    }
+                    curX += barW + 2;
+                    idx++;
+                }
+            }
+
+            public static void DrawArrow(TextureCanvas c, float[,] heights, int x0, int y0, int x1, int y1, int headSize, Color32 col)
+            {
+                c.DrawLine(x0, y0, x1, y1, headSize * 0.5f, col);
+                Vector2 dir = new Vector2(x1 - x0, y1 - y0).normalized;
+                Vector2 normal = new Vector2(-dir.y, dir.x);
+                Vector2 pTip = new Vector2(x1, y1);
+                Vector2 pBase1 = pTip - dir * headSize + normal * (headSize * 0.7f);
+                Vector2 pBase2 = pTip - dir * headSize - normal * (headSize * 0.7f);
+                c.FillTriangle(pTip, pBase1, pBase2, col);
+
+                int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(x0, x1) - headSize));
+                int maxX = Mathf.Min(c.Width - 1, Mathf.CeilToInt(Mathf.Max(x0, x1) + headSize));
+                int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(y0, y1) - headSize));
+                int maxY = Mathf.Min(c.Height - 1, Mathf.CeilToInt(Mathf.Max(y0, y1) + headSize));
+                for (int y = minY; y <= maxY; y++)
+                    for (int x = minX; x <= maxX; x++)
+                        heights[x, y] = 0.75f;
+            }
         }
 
         // ==========================================
@@ -4152,6 +5437,280 @@ namespace Sector7.EditorTools
             public void AddBoxUniformUv(float x0, float y0, float z0, float x1, float y1, float z1, Vector4 uvRect)
             {
                 AddBox(x0, y0, z0, x1, y1, z1, uvRect, uvRect, uvRect, uvRect, uvRect, uvRect);
+            }
+
+            public void AddBeveledBox(float x0, float y0, float z0, float x1, float y1, float z1, float bevel, Vector4 uvRect = default)
+            {
+                if (uvRect == default) uvRect = new Vector4(0f, 0f, 1f, 1f);
+                float dx = Mathf.Abs(x1 - x0), dy = Mathf.Abs(y1 - y0), dz = Mathf.Abs(z1 - z0);
+                float b = Mathf.Clamp(bevel, 0f, Mathf.Min(dx, Mathf.Min(dy, dz)) * 0.45f);
+                if (b <= 1e-5f)
+                {
+                    AddBoxUniformUv(x0, y0, z0, x1, y1, z1, uvRect);
+                    return;
+                }
+
+                Vector2 uvMid = new Vector2((uvRect.x + uvRect.z) * 0.5f, (uvRect.y + uvRect.w) * 0.5f);
+                Vector2 uv0 = new Vector2(uvRect.x, uvRect.y), uv1 = new Vector2(uvRect.z, uvRect.y);
+                Vector2 uv2 = new Vector2(uvRect.z, uvRect.w), uv3 = new Vector2(uvRect.x, uvRect.w);
+
+                // 6 Inset Planar Faces
+                AddQuad(new Vector3(x1 - b, y0 + b, z0), new Vector3(x0 + b, y0 + b, z0), new Vector3(x0 + b, y1 - b, z0), new Vector3(x1 - b, y1 - b, z0), uv0, uv1, uv2, uv3, Vector3.back);
+                AddQuad(new Vector3(x0 + b, y0 + b, z1), new Vector3(x1 - b, y0 + b, z1), new Vector3(x1 - b, y1 - b, z1), new Vector3(x0 + b, y1 - b, z1), uv0, uv1, uv2, uv3, Vector3.forward);
+                AddQuad(new Vector3(x0, y0 + b, z0 + b), new Vector3(x0, y0 + b, z1 - b), new Vector3(x0, y1 - b, z1 - b), new Vector3(x0, y1 - b, z0 + b), uv0, uv1, uv2, uv3, Vector3.left);
+                AddQuad(new Vector3(x1, y0 + b, z1 - b), new Vector3(x1, y0 + b, z0 + b), new Vector3(x1, y1 - b, z0 + b), new Vector3(x1, y1 - b, z1 - b), uv0, uv1, uv2, uv3, Vector3.right);
+                AddQuad(new Vector3(x0 + b, y0, z0 + b), new Vector3(x1 - b, y0, z0 + b), new Vector3(x1 - b, y0, z1 - b), new Vector3(x0 + b, y0, z1 - b), uv0, uv1, uv2, uv3, Vector3.down);
+                AddQuad(new Vector3(x0 + b, y1, z1 - b), new Vector3(x1 - b, y1, z1 - b), new Vector3(x1 - b, y1, z0 + b), new Vector3(x0 + b, y1, z0 + b), uv0, uv1, uv2, uv3, Vector3.up);
+
+                // 12 Chamfer Edge Strips (45 degree normal)
+                // Along X (4 strips)
+                AddQuad(new Vector3(x0 + b, y1, z1 - b), new Vector3(x1 - b, y1, z1 - b), new Vector3(x1 - b, y1 - b, z1), new Vector3(x0 + b, y1 - b, z1), uv0, uv1, uv2, uv3, new Vector3(0f, 1f, 1f).normalized);
+                AddQuad(new Vector3(x1 - b, y1, z0 + b), new Vector3(x0 + b, y1, z0 + b), new Vector3(x0 + b, y1 - b, z0), new Vector3(x1 - b, y1 - b, z0), uv0, uv1, uv2, uv3, new Vector3(0f, 1f, -1f).normalized);
+                AddQuad(new Vector3(x1 - b, y0, z1 - b), new Vector3(x0 + b, y0, z1 - b), new Vector3(x0 + b, y0 + b, z1), new Vector3(x1 - b, y0 + b, z1), uv0, uv1, uv2, uv3, new Vector3(0f, -1f, 1f).normalized);
+                AddQuad(new Vector3(x0 + b, y0, z0 + b), new Vector3(x1 - b, y0, z0 + b), new Vector3(x1 - b, y0 + b, z0), new Vector3(x0 + b, y0 + b, z0), uv0, uv1, uv2, uv3, new Vector3(0f, -1f, -1f).normalized);
+
+                // Along Y (4 strips)
+                AddQuad(new Vector3(x1, y0 + b, z1 - b), new Vector3(x1, y1 - b, z1 - b), new Vector3(x1 - b, y1 - b, z1), new Vector3(x1 - b, y0 + b, z1), uv0, uv1, uv2, uv3, new Vector3(1f, 0f, 1f).normalized);
+                AddQuad(new Vector3(x0, y1 - b, z1 - b), new Vector3(x0, y0 + b, z1 - b), new Vector3(x0 + b, y0 + b, z1), new Vector3(x0 + b, y1 - b, z1), uv0, uv1, uv2, uv3, new Vector3(-1f, 0f, 1f).normalized);
+                AddQuad(new Vector3(x1, y1 - b, z0 + b), new Vector3(x1, y0 + b, z0 + b), new Vector3(x1 - b, y0 + b, z0), new Vector3(x1 - b, y1 - b, z0), uv0, uv1, uv2, uv3, new Vector3(1f, 0f, -1f).normalized);
+                AddQuad(new Vector3(x0, y0 + b, z0 + b), new Vector3(x0, y1 - b, z0 + b), new Vector3(x0 + b, y1 - b, z0), new Vector3(x0 + b, y0 + b, z0), uv0, uv1, uv2, uv3, new Vector3(-1f, 0f, -1f).normalized);
+
+                // Along Z (4 strips)
+                AddQuad(new Vector3(x1 - b, y1, z0 + b), new Vector3(x1 - b, y1, z1 - b), new Vector3(x1, y1 - b, z1 - b), new Vector3(x1, y1 - b, z0 + b), uv0, uv1, uv2, uv3, new Vector3(1f, 1f, 0f).normalized);
+                AddQuad(new Vector3(x0 + b, y1, z1 - b), new Vector3(x0 + b, y1, z0 + b), new Vector3(x0, y1 - b, z0 + b), new Vector3(x0, y1 - b, z1 - b), uv0, uv1, uv2, uv3, new Vector3(-1f, 1f, 0f).normalized);
+                AddQuad(new Vector3(x1 - b, y0, z1 - b), new Vector3(x1 - b, y0, z0 + b), new Vector3(x1, y0 + b, z0 + b), new Vector3(x1, y0 + b, z1 - b), uv0, uv1, uv2, uv3, new Vector3(1f, -1f, 0f).normalized);
+                AddQuad(new Vector3(x0 + b, y0, z0 + b), new Vector3(x0 + b, y0, z1 - b), new Vector3(x0, y0 + b, z1 - b), new Vector3(x0, y0 + b, z0 + b), uv0, uv1, uv2, uv3, new Vector3(-1f, -1f, 0f).normalized);
+
+                // 8 Corner Triangles
+                void AddCornerTri(Vector3 pA, Vector3 pB, Vector3 pC, Vector3 nCorner)
+                {
+                    int nc = AddVn(nCorner);
+                    int va = AddV(pA), vb = AddV(pB), vc = AddV(pC);
+                    int ta = AddVt(uvMid), tb = AddVt(uvMid), tc = AddVt(uvMid);
+                    AddTri(va, vb, vc, ta, tb, tc, nc, nc, nc);
+                }
+
+                AddCornerTri(new Vector3(x1 - b, y1, z1 - b), new Vector3(x1, y1 - b, z1 - b), new Vector3(x1 - b, y1 - b, z1), new Vector3(1f, 1f, 1f).normalized);
+                AddCornerTri(new Vector3(x0 + b, y1, z1 - b), new Vector3(x0 + b, y1 - b, z1), new Vector3(x0, y1 - b, z1 - b), new Vector3(-1f, 1f, 1f).normalized);
+                AddCornerTri(new Vector3(x1 - b, y0, z1 - b), new Vector3(x1 - b, y0 + b, z1), new Vector3(x1, y0 + b, z1 - b), new Vector3(1f, -1f, 1f).normalized);
+                AddCornerTri(new Vector3(x0 + b, y0, z1 - b), new Vector3(x0, y0 + b, z1 - b), new Vector3(x0 + b, y0 + b, z1), new Vector3(-1f, -1f, 1f).normalized);
+                AddCornerTri(new Vector3(x1 - b, y1, z0 + b), new Vector3(x1 - b, y1 - b, z0), new Vector3(x1, y1 - b, z0 + b), new Vector3(1f, 1f, -1f).normalized);
+                AddCornerTri(new Vector3(x0 + b, y1, z0 + b), new Vector3(x0, y1 - b, z0 + b), new Vector3(x0 + b, y1 - b, z0), new Vector3(-1f, 1f, -1f).normalized);
+                AddCornerTri(new Vector3(x1 - b, y0, z0 + b), new Vector3(x1, y0 + b, z0 + b), new Vector3(x1 - b, y0 + b, z0), new Vector3(1f, -1f, -1f).normalized);
+                AddCornerTri(new Vector3(x0 + b, y0, z0 + b), new Vector3(x0 + b, y0 + b, z0), new Vector3(x0, y0 + b, z0 + b), new Vector3(-1f, -1f, -1f).normalized);
+            }
+
+            public void AddBeveledCylinderY(float cx, float cz, float y0, float y1, float r, float bevel, int segments = 16,
+                                            float angleOffset = 0f, bool capBot = true, bool capTop = true, Vector4 uvRect = default)
+            {
+                if (uvRect == default) uvRect = new Vector4(0f, 0f, 1f, 1f);
+                float b = Mathf.Clamp(bevel, 0f, Mathf.Min((y1 - y0) * 0.45f, r * 0.45f));
+                if (b <= 1e-5f)
+                {
+                    AddCylinderY(cx, cz, y0, y1, r, r, segments, angleOffset, capBot, capTop, uvRect);
+                    return;
+                }
+
+                float yBodyBot = capBot ? y0 + b : y0;
+                float yBodyTop = capTop ? y1 - b : y1;
+
+                AddCylinderY(cx, cz, yBodyBot, yBodyTop, r, r, segments, angleOffset, false, false, uvRect);
+
+                if (capTop)
+                {
+                    int[] vB = new int[segments + 1], vT = new int[segments + 1];
+                    int[] tB = new int[segments + 1], tT = new int[segments + 1];
+                    int[] nChamfer = new int[segments + 1];
+
+                    for (int i = 0; i <= segments; i++)
+                    {
+                        float a = angleOffset + i * 2f * Mathf.PI / segments;
+                        float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        vB[i] = AddV(new Vector3(cx + ca * r, yBodyTop, cz + sa * r));
+                        vT[i] = AddV(new Vector3(cx + ca * (r - b), y1, cz + sa * (r - b)));
+                        float u = Mathf.Lerp(uvRect.x, uvRect.z, (float)i / segments);
+                        tB[i] = AddVt(new Vector2(u, uvRect.y));
+                        tT[i] = AddVt(new Vector2(u, uvRect.w));
+                        nChamfer[i] = AddVn(new Vector3(ca * 0.7071f, 0.7071f, sa * 0.7071f).normalized);
+                    }
+
+                    for (int i = 0; i < segments; i++)
+                    {
+                        AddTri(vB[i], vT[i], vT[i + 1], tB[i], tT[i], tT[i + 1], nChamfer[i], nChamfer[i], nChamfer[i + 1]);
+                        AddTri(vB[i], vT[i + 1], vB[i + 1], tB[i], tT[i + 1], tB[i + 1], nChamfer[i], nChamfer[i + 1], nChamfer[i + 1]);
+                    }
+
+                    AddCylinderCapY(cx, cz, y1, r - b, segments, angleOffset, true, uvRect);
+                }
+
+                if (capBot)
+                {
+                    int[] vB = new int[segments + 1], vT = new int[segments + 1];
+                    int[] tB = new int[segments + 1], tT = new int[segments + 1];
+                    int[] nChamfer = new int[segments + 1];
+
+                    for (int i = 0; i <= segments; i++)
+                    {
+                        float a = angleOffset + i * 2f * Mathf.PI / segments;
+                        float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        vB[i] = AddV(new Vector3(cx + ca * (r - b), y0, cz + sa * (r - b)));
+                        vT[i] = AddV(new Vector3(cx + ca * r, yBodyBot, cz + sa * r));
+                        float u = Mathf.Lerp(uvRect.x, uvRect.z, (float)i / segments);
+                        tB[i] = AddVt(new Vector2(u, uvRect.y));
+                        tT[i] = AddVt(new Vector2(u, uvRect.w));
+                        nChamfer[i] = AddVn(new Vector3(ca * 0.7071f, -0.7071f, sa * 0.7071f).normalized);
+                    }
+
+                    for (int i = 0; i < segments; i++)
+                    {
+                        AddTri(vB[i], vT[i], vT[i + 1], tB[i], tT[i], tT[i + 1], nChamfer[i], nChamfer[i], nChamfer[i + 1]);
+                        AddTri(vB[i], vT[i + 1], vB[i + 1], tB[i], tT[i + 1], tB[i + 1], nChamfer[i], nChamfer[i + 1], nChamfer[i + 1]);
+                    }
+
+                    AddCylinderCapY(cx, cz, y0, r - b, segments, angleOffset, false, uvRect);
+                }
+            }
+
+            public void AddBeveledCylinderZ(float cx, float cy, float z0, float z1, float r, float bevel, int segments = 16,
+                                            float angleOffset = 0f, bool capZ0 = true, bool capZ1 = true, Vector4 uvRect = default)
+            {
+                if (uvRect == default) uvRect = new Vector4(0f, 0f, 1f, 1f);
+                float b = Mathf.Clamp(bevel, 0f, Mathf.Min((z1 - z0) * 0.45f, r * 0.45f));
+                if (b <= 1e-5f)
+                {
+                    AddCylinderZ(cx, cy, z0, z1, r, r, segments, angleOffset, capZ0, capZ1, uvRect);
+                    return;
+                }
+
+                float zBody0 = capZ0 ? z0 + b : z0;
+                float zBody1 = capZ1 ? z1 - b : z1;
+
+                AddCylinderZ(cx, cy, zBody0, zBody1, r, r, segments, angleOffset, false, false, uvRect);
+
+                if (capZ1)
+                {
+                    int[] v0 = new int[segments + 1], v1 = new int[segments + 1];
+                    int[] t0 = new int[segments + 1], t1 = new int[segments + 1];
+                    int[] nChamfer = new int[segments + 1];
+
+                    for (int i = 0; i <= segments; i++)
+                    {
+                        float a = angleOffset + i * 2f * Mathf.PI / segments;
+                        float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        v0[i] = AddV(new Vector3(cx + ca * r, cy + sa * r, zBody1));
+                        v1[i] = AddV(new Vector3(cx + ca * (r - b), cy + sa * (r - b), z1));
+                        float u = Mathf.Lerp(uvRect.x, uvRect.z, (float)i / segments);
+                        t0[i] = AddVt(new Vector2(u, uvRect.y));
+                        t1[i] = AddVt(new Vector2(u, uvRect.w));
+                        nChamfer[i] = AddVn(new Vector3(ca * 0.7071f, sa * 0.7071f, 0.7071f).normalized);
+                    }
+
+                    for (int i = 0; i < segments; i++)
+                    {
+                        AddTri(v0[i], v0[i + 1], v1[i + 1], t0[i], t0[i + 1], t1[i + 1], nChamfer[i], nChamfer[i + 1], nChamfer[i + 1]);
+                        AddTri(v0[i], v1[i + 1], v1[i], t0[i], t1[i + 1], t1[i], nChamfer[i], nChamfer[i + 1], nChamfer[i]);
+                    }
+
+                    AddCylinderCapZ(cx, cy, z1, r - b, segments, angleOffset, true, uvRect);
+                }
+
+                if (capZ0)
+                {
+                    int[] v0 = new int[segments + 1], v1 = new int[segments + 1];
+                    int[] t0 = new int[segments + 1], t1 = new int[segments + 1];
+                    int[] nChamfer = new int[segments + 1];
+
+                    for (int i = 0; i <= segments; i++)
+                    {
+                        float a = angleOffset + i * 2f * Mathf.PI / segments;
+                        float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        v0[i] = AddV(new Vector3(cx + ca * (r - b), cy + sa * (r - b), z0));
+                        v1[i] = AddV(new Vector3(cx + ca * r, cy + sa * r, zBody0));
+                        float u = Mathf.Lerp(uvRect.x, uvRect.z, (float)i / segments);
+                        t0[i] = AddVt(new Vector2(u, uvRect.y));
+                        t1[i] = AddVt(new Vector2(u, uvRect.w));
+                        nChamfer[i] = AddVn(new Vector3(ca * 0.7071f, sa * 0.7071f, -0.7071f).normalized);
+                    }
+
+                    for (int i = 0; i < segments; i++)
+                    {
+                        AddTri(v0[i], v0[i + 1], v1[i + 1], t0[i], t0[i + 1], t1[i + 1], nChamfer[i], nChamfer[i + 1], nChamfer[i + 1]);
+                        AddTri(v0[i], v1[i + 1], v1[i], t0[i], t1[i + 1], t1[i], nChamfer[i], nChamfer[i + 1], nChamfer[i]);
+                    }
+
+                    AddCylinderCapZ(cx, cy, z0, r - b, segments, angleOffset, false, uvRect);
+                }
+            }
+
+            public void AddBeveledCylinderX(float cy, float cz, float x0, float x1, float r, float bevel, int segments = 16,
+                                            float angleOffset = 0f, bool capX0 = true, bool capX1 = true, Vector4 uvRect = default)
+            {
+                if (uvRect == default) uvRect = new Vector4(0f, 0f, 1f, 1f);
+                float b = Mathf.Clamp(bevel, 0f, Mathf.Min((x1 - x0) * 0.45f, r * 0.45f));
+                if (b <= 1e-5f)
+                {
+                    AddCylinderX(cy, cz, x0, x1, r, r, segments, angleOffset, capX0, capX1, uvRect);
+                    return;
+                }
+
+                float xBody0 = capX0 ? x0 + b : x0;
+                float xBody1 = capX1 ? x1 - b : x1;
+
+                AddCylinderX(cy, cz, xBody0, xBody1, r, r, segments, angleOffset, false, false, uvRect);
+
+                if (capX1)
+                {
+                    int[] v0 = new int[segments + 1], v1 = new int[segments + 1];
+                    int[] t0 = new int[segments + 1], t1 = new int[segments + 1];
+                    int[] nChamfer = new int[segments + 1];
+
+                    for (int i = 0; i <= segments; i++)
+                    {
+                        float a = angleOffset + i * 2f * Mathf.PI / segments;
+                        float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        v0[i] = AddV(new Vector3(xBody1, cy + ca * r, cz + sa * r));
+                        v1[i] = AddV(new Vector3(x1, cy + ca * (r - b), cz + sa * (r - b)));
+                        float u = Mathf.Lerp(uvRect.x, uvRect.z, (float)i / segments);
+                        t0[i] = AddVt(new Vector2(u, uvRect.y));
+                        t1[i] = AddVt(new Vector2(u, uvRect.w));
+                        nChamfer[i] = AddVn(new Vector3(0.7071f, ca * 0.7071f, sa * 0.7071f).normalized);
+                    }
+
+                    for (int i = 0; i < segments; i++)
+                    {
+                        AddTri(v0[i], v0[i + 1], v1[i + 1], t0[i], t0[i + 1], t1[i + 1], nChamfer[i], nChamfer[i + 1], nChamfer[i + 1]);
+                        AddTri(v0[i], v1[i + 1], v1[i], t0[i], t1[i + 1], t1[i], nChamfer[i], nChamfer[i + 1], nChamfer[i]);
+                    }
+
+                    AddCylinderCapX(cy, cz, x1, r - b, segments, angleOffset, true, uvRect);
+                }
+
+                if (capX0)
+                {
+                    int[] v0 = new int[segments + 1], v1 = new int[segments + 1];
+                    int[] t0 = new int[segments + 1], t1 = new int[segments + 1];
+                    int[] nChamfer = new int[segments + 1];
+
+                    for (int i = 0; i <= segments; i++)
+                    {
+                        float a = angleOffset + i * 2f * Mathf.PI / segments;
+                        float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        v0[i] = AddV(new Vector3(x0, cy + ca * (r - b), cz + sa * (r - b)));
+                        v1[i] = AddV(new Vector3(xBody0, cy + ca * r, cz + sa * r));
+                        float u = Mathf.Lerp(uvRect.x, uvRect.z, (float)i / segments);
+                        t0[i] = AddVt(new Vector2(u, uvRect.y));
+                        t1[i] = AddVt(new Vector2(u, uvRect.w));
+                        nChamfer[i] = AddVn(new Vector3(-0.7071f, ca * 0.7071f, sa * 0.7071f).normalized);
+                    }
+
+                    for (int i = 0; i < segments; i++)
+                    {
+                        AddTri(v0[i], v0[i + 1], v1[i + 1], t0[i], t0[i + 1], t1[i + 1], nChamfer[i], nChamfer[i + 1], nChamfer[i + 1]);
+                        AddTri(v0[i], v1[i + 1], v1[i], t0[i], t1[i + 1], t1[i], nChamfer[i], nChamfer[i + 1], nChamfer[i]);
+                    }
+
+                    AddCylinderCapX(cy, cz, x0, r - b, segments, angleOffset, false, uvRect);
+                }
             }
 
             public void AddBox(float x0, float y0, float z0, float x1, float y1, float z1,
@@ -4703,6 +6262,11 @@ namespace Sector7.EditorTools
                 ("Zone_D_SecurityTerminal",        "Prefab_SecurityTerminal",      Sector7LevelBuilder.BuildSecurityTerminalPrefabRoot),
                 ("Zone_E_DecompressionChamber",    "Prefab_DecompressionChamber",  Sector7LevelBuilder.BuildDecompressionChamberPrefabRoot),
                 ("Player_FirstPersonRig",          "Prefab_PlayerRig",             Sector7LevelBuilder.BuildPlayerRigPrefabRoot),
+                ("Prop_Fuse",                      "Prefab_Fuse",                  BuildFusePrefabRoot),
+                ("Prop_Fuse_Blown",                "Prefab_Fuse_Blown",            BuildFuseBlownPrefabRoot),
+                ("Prop_KnifeSwitch",               "Prefab_KnifeSwitch",           BuildKnifeSwitchPrefabRoot),
+                ("Prop_SteamValve",                "Prefab_SteamValve",            BuildSteamValvePrefabRoot),
+                ("Prop_KeypadConsole",             "Prefab_KeypadConsole",         BuildKeypadConsolePrefabRoot),
             };
 
             int saved = 0;
@@ -4745,7 +6309,122 @@ namespace Sector7.EditorTools
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log($"<color=green>[Sector 7] BakeAllPrefabs complete — {saved}/7 prefabs saved to {prefabDir}/</color>");
+            Debug.Log($"<color=green>[Sector 7] BakeAllPrefabs complete — {saved}/{entries.Length} prefabs saved to {prefabDir}/</color>");
+        }
+
+        public static GameObject BuildFusePrefabRoot()
+        {
+            return BuildPropPrefabFromModel("Assets/Models/Model_Fuse.obj", "Prop_Fuse", go =>
+            {
+                ApplyChildMaterial(go, "Fuse_CeramicBody", "Assets/Materials/Mat_Ceramic_Fuse.mat");
+                ApplyChildMaterial(go, "Fuse_BrassCaps",   "Assets/Materials/Mat_Brass_PBR.mat");
+                ApplyChildMaterial(go, "Fuse_Element",     "Assets/Materials/Mat_Copper_PBR.mat");
+
+                var col = go.AddComponent<CapsuleCollider>();
+                col.radius = 0.024f;
+                col.height = 0.19f;
+                col.direction = 1; // Y-axis
+                var rb = go.AddComponent<Rigidbody>();
+                rb.mass = 0.35f;
+            });
+        }
+
+        public static GameObject BuildFuseBlownPrefabRoot()
+        {
+            return BuildPropPrefabFromModel("Assets/Models/Model_Fuse_Blown.obj", "Prop_Fuse_Blown", go =>
+            {
+                ApplyChildMaterial(go, "Fuse_CeramicBody", "Assets/Materials/Mat_Ceramic_Fuse_Blown.mat");
+                ApplyChildMaterial(go, "Fuse_BrassCaps",   "Assets/Materials/Mat_Brass_PBR.mat");
+                ApplyChildMaterial(go, "Fuse_Scorch",      "Assets/Materials/Mat_PowderCoat_Black.mat");
+
+                var col = go.AddComponent<CapsuleCollider>();
+                col.radius = 0.024f;
+                col.height = 0.19f;
+                col.direction = 1; // Y-axis
+                var rb = go.AddComponent<Rigidbody>();
+                rb.mass = 0.35f;
+            });
+        }
+
+        public static GameObject BuildKnifeSwitchPrefabRoot()
+        {
+            return BuildPropPrefabFromModel("Assets/Models/Model_KnifeSwitch.obj", "Prop_KnifeSwitch", go =>
+            {
+                ApplyChildMaterial(go, "KnifeSwitch_Base",        "Assets/Materials/Mat_PowderCoat_Black.mat");
+                ApplyChildMaterial(go, "KnifeSwitch_ArcBarriers", "Assets/Materials/Mat_Ceramic_Fuse.mat");
+                ApplyChildMaterial(go, "KnifeSwitch_CopperJaws",  "Assets/Materials/Mat_Copper_PBR.mat");
+                ApplyChildMaterial(go, "KnifeSwitch_Blades",      "Assets/Materials/Mat_Copper_PBR.mat");
+                ApplyChildMaterial(go, "KnifeSwitch_Handle",      "Assets/Materials/Mat_CastIron_Valve.mat");
+                ApplyChildMaterial(go, "KnifeSwitch_Hardware",    "Assets/Materials/Mat_Brass_PBR.mat");
+
+                var col = go.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, 0f, 0.06f);
+                col.size = new Vector3(0.28f, 0.38f, 0.16f);
+            });
+        }
+
+        public static GameObject BuildSteamValvePrefabRoot()
+        {
+            return BuildPropPrefabFromModel("Assets/Models/Model_SteamValve.obj", "Prop_SteamValve", go =>
+            {
+                ApplyChildMaterial(go, "SteamValve_Wheel",    "Assets/Materials/Mat_CastIron_Valve.mat");
+                ApplyChildMaterial(go, "SteamValve_Stem",     "Assets/Materials/Mat_Brass_PBR.mat");
+                ApplyChildMaterial(go, "SteamValve_Bonnet",   "Assets/Materials/Mat_PowderCoat_Black.mat");
+                ApplyChildMaterial(go, "SteamValve_Hardware", "Assets/Materials/Mat_Chrome_PBR.mat");
+
+                var col = go.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, 0f, 0.10f);
+                col.size = new Vector3(0.26f, 0.26f, 0.22f);
+            });
+        }
+
+        public static GameObject BuildKeypadConsolePrefabRoot()
+        {
+            return BuildPropPrefabFromModel("Assets/Models/Model_KeypadConsole.obj", "Prop_KeypadConsole", go =>
+            {
+                ApplyChildMaterial(go, "Keypad_Housing",   "Assets/Materials/Mat_PowderCoat_Black.mat");
+                ApplyChildMaterial(go, "Keypad_Display",   "Assets/Materials/Mat_LED_Green.mat");
+                ApplyChildMaterial(go, "Keypad_Keys",      "Assets/Materials/Mat_Industrial_Rubber.mat");
+                ApplyChildMaterial(go, "Keypad_Key_Clear", "Assets/Materials/Mat_Hazard_Yellow.mat");
+                ApplyChildMaterial(go, "Keypad_Key_Enter", "Assets/Materials/Mat_LED_Green.mat");
+                ApplyChildMaterial(go, "Keypad_Bezel",     "Assets/Materials/Mat_Chrome_PBR.mat");
+
+                var col = go.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, 0f, 0.045f);
+                col.size = new Vector3(0.26f, 0.34f, 0.12f);
+            });
+        }
+
+        private static GameObject BuildPropPrefabFromModel(string modelPath, string rootName, Action<GameObject> configure)
+        {
+            var modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            GameObject go;
+            if (modelAsset != null)
+            {
+                go = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset);
+                go.name = rootName;
+                PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                foreach (var mc in go.GetComponentsInChildren<MeshCollider>())
+                    UnityEngine.Object.DestroyImmediate(mc);
+            }
+            else
+            {
+                go = new GameObject(rootName);
+            }
+            configure?.Invoke(go);
+            return go;
+        }
+
+        private static void ApplyChildMaterial(GameObject parent, string childName, string matPath)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null) return;
+            Transform t = parent.transform.Find(childName);
+            if (t != null)
+            {
+                var mr = t.GetComponent<MeshRenderer>();
+                if (mr != null) mr.sharedMaterial = mat;
+            }
         }
     }
 }

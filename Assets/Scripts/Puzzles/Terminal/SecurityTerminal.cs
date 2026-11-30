@@ -16,7 +16,12 @@ namespace Sector7.Puzzles.Terminal
     public class SecurityTerminal : MonoBehaviour, IInteractable
     {
         [Header("Mã số giải cứu")]
-        [SerializeField] private string correctPin = "942";
+        [SerializeField] private string correctPin = "7429";
+
+        [Header("Liên kết thiết bị ngoại vi xúc giác")]
+        [SerializeField] private SecurityKeypadConsole keypadConsole;
+        [SerializeField] private MotorizedKeycardSlot motorizedSlot;
+        [SerializeField] private ThumbprintScanner thumbprintScanner;
 
         [Header("Hiển thị màn hình 3D (World Space TextMesh)")]
         [SerializeField] private TextMesh screenText;
@@ -78,6 +83,40 @@ namespace Sector7.Puzzles.Terminal
             if (source != null) audioSource = source;
 
             UpdateScreenDisplay(true);
+        }
+
+        public void LinkTactilePeripherals(
+            SecurityKeypadConsole keypad,
+            MotorizedKeycardSlot slot,
+            ThumbprintScanner scanner)
+        {
+            this.keypadConsole = keypad;
+            this.motorizedSlot = slot;
+            this.thumbprintScanner = scanner;
+
+            if (keypad != null)
+            {
+                keypad.OnCodeAccepted += () => {
+                    currentInput = correctPin;
+                    UpdateScreenDisplay();
+                };
+            }
+            if (slot != null)
+            {
+                slot.OnCardInserted += () => {
+                    isKeycardInserted = true;
+                    UpdateScreenDisplay();
+                };
+            }
+            if (scanner != null)
+            {
+                scanner.OnThumbprintVerified += () => {
+                    if (!isAccessGranted)
+                    {
+                        StartCoroutine(AccessGrantedRoutine());
+                    }
+                };
+            }
         }
 
         private void Update()

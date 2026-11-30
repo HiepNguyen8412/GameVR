@@ -19,8 +19,10 @@ namespace Sector7.Puzzles.Cooling
         [SerializeField] private Material fullyChargedMaterial;
         [SerializeField] private Light sensorGlowLight;
 
-        [Header("Hiệu ứng hơi nước làm mát")]
+        [Header("Hiệu ứng hơi nước làm mát & Băng giá")]
         [SerializeField] private ParticleSystem coolantSteamVfx;
+        [SerializeField] private ParticleSystem freezingFogVfx;
+        [SerializeField] private Light cryoFlashLight;
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip chargingSfx;
         [SerializeField] private AudioClip coolantFlushSfx;
@@ -47,7 +49,9 @@ namespace Sector7.Puzzles.Cooling
             Material fullyChargedMaterial = null,
             Light sensorGlowLight = null,
             ParticleSystem coolantSteamVfx = null,
-            AudioSource source = null)
+            AudioSource source = null,
+            ParticleSystem freezingFog = null,
+            Light cryoFlash = null)
         {
             if (indicatorRenderer != null) this.indicatorRenderer = indicatorRenderer;
             if (unchargedMaterial != null) this.unchargedMaterial = unchargedMaterial;
@@ -55,6 +59,8 @@ namespace Sector7.Puzzles.Cooling
             if (sensorGlowLight != null) this.sensorGlowLight = sensorGlowLight;
             if (coolantSteamVfx != null) this.coolantSteamVfx = coolantSteamVfx;
             if (source != null) this.audioSource = source;
+            if (freezingFog != null) this.freezingFogVfx = freezingFog;
+            if (cryoFlash != null) this.cryoFlashLight = cryoFlash;
 
             UpdateVisuals();
         }
@@ -123,7 +129,7 @@ namespace Sector7.Puzzles.Cooling
                     audioSource,
                     coolantFlushSfx,
                     Sector7AudioSynthesizer.SoundType.CoolantFlush,
-                    0.9f);
+                    1.0f);
             }
 
             if (coolantSteamVfx != null)
@@ -131,10 +137,37 @@ namespace Sector7.Puzzles.Cooling
                 coolantSteamVfx.Play();
             }
 
+            if (freezingFogVfx != null)
+            {
+                freezingFogVfx.Play();
+            }
+
+            if (cryoFlashLight != null)
+            {
+                StartCoroutine(CryoIceFlashRoutine());
+            }
+
             UpdateVisuals();
 
             // Thông báo Game Manager mở chốt 2
             Sector7GameManager.Instance?.NotifyCoreCooled();
+        }
+
+        private System.Collections.IEnumerator CryoIceFlashRoutine()
+        {
+            cryoFlashLight.enabled = true;
+            cryoFlashLight.color = new Color(0.2f, 0.9f, 1.0f);
+            cryoFlashLight.intensity = 6.0f;
+
+            float elapsed = 0f;
+            float duration = 0.6f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                cryoFlashLight.intensity = Mathf.Lerp(6.0f, 0.5f, elapsed / duration);
+                yield return null;
+            }
+            cryoFlashLight.intensity = 0.5f;
         }
 
         private void UpdateVisuals()

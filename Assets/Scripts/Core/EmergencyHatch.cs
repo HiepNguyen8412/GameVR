@@ -12,15 +12,17 @@ namespace Sector7.Core
     /// </summary>
     public class EmergencyHatch : MonoBehaviour, IInteractable
     {
-        [Header("Cánh cửa bảo trì")]
+        [Header("Cánh cửa bảo trì & Vô lăng chốt xoay")]
         [SerializeField] private Transform hatchPanel;
+        [SerializeField] private Transform dogWheel;
         [SerializeField] private Vector3 openRotation = new Vector3(0, 0, -110f);
         [SerializeField] private float openDuration = 1.0f;
 
-        [Header("Dấu hiệu thị giác")]
+        [Header("Dấu hiệu thị giác & Đồng hồ áp suất")]
         [Tooltip("Đèn nhỏ nhấp nháy vàng cam cho thấy khóa bị lỗi")]
         [SerializeField] private Light faultyLockLight;
         [SerializeField] private Renderer warningStripeRenderer;
+        [SerializeField] private AnalogPressureGauge pressureGauge;
 
         [Header("Âm thanh")]
         [SerializeField] private AudioSource audioSource;
@@ -78,7 +80,9 @@ namespace Sector7.Core
             Light corridorLight = null,
             ParticleSystem dustBurst = null,
             DecompressionChamber chamber = null,
-            AudioSource source = null)
+            AudioSource source = null,
+            Transform dogWheel = null,
+            AnalogPressureGauge gauge = null)
         {
             if (panelOrHinge != null)
             {
@@ -92,6 +96,8 @@ namespace Sector7.Core
             if (dustBurst != null) dustBurstVfx = dustBurst;
             if (chamber != null) decompressionChamber = chamber;
             if (source != null) audioSource = source;
+            if (dogWheel != null) this.dogWheel = dogWheel;
+            if (gauge != null) this.pressureGauge = gauge;
         }
 
         public string GetPromptText()
@@ -99,17 +105,18 @@ namespace Sector7.Core
             if (isOpened) return "";
 
             bool purgeActive = decompressionChamber != null && decompressionChamber.IsPurgeActive;
-            if (!purgeActive)
+            bool pressureDropped = pressureGauge == null || pressureGauge.IsPressureDepleted;
+            if (!purgeActive && !pressureDropped)
             {
-                return "Cửa bảo trì kỹ thuật (Khóa điện tử — LỖI)";
+                return "Cửa bảo trì kỹ thuật (Khóa ngàm vô lăng cơ khí — Áp suất cao)";
             }
 
             int remaining = requiredInteractions - currentInteractionCount;
             if (remaining > 1)
             {
-                return $"[E] Dùng sức cạy Cửa Bảo Trì ({remaining} lần nữa)";
+                return $"[E] Xoay vô lăng chốt cửa bảo trì ({currentInteractionCount}/{requiredInteractions} vòng)";
             }
-            return "[E] RÁN SỨC BẬT CỬA RA!";
+            return "[E] VẶN VÒNG CUỐI ĐỂ BẬT CỬA RA!";
         }
 
         public void OnInteract(PlayerInteractor interactor)
@@ -117,16 +124,22 @@ namespace Sector7.Core
             if (isOpened || isOnCooldown) return;
 
             bool purgeActive = decompressionChamber != null && decompressionChamber.IsPurgeActive;
-            if (!purgeActive)
+            bool pressureDropped = pressureGauge == null || pressureGauge.IsPressureDepleted;
+            if (!purgeActive && !pressureDropped)
             {
-                Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Cửa bảo trì bị khóa điện tử. Không thể mở theo quy trình thông thường.", 2.5f);
+                Sector7HUD.Instance?.ShowSubtitle("[HỆ THỐNG]: Áp suất buồng quá cao! Kéo cần xả áp để đồng hồ về 0 trước.", 2.5f);
                 return;
             }
 
             currentInteractionCount++;
 
-            // Phát âm thanh kim loại kêu rít
-            Sector7AudioSynthesizer.PlayClipOrSynth(audioSource, metalCreakSfx, Sector7AudioSynthesizer.SoundType.MetalCreak, 0.8f);
+            // Phát âm thanh vô lăng răng cóc và kim loại rít
+            Sector7AudioSynthesizer.PlayClipOrSynth(audioSource, metalCreakSfx, Sector7AudioSynthesizer.SoundType.ValveRatcheting, 0.9f);
+
+            if (dogWheel != null)
+            {
+                StartCoroutine(RotateDogWheelRoutine(120f));
+            }
 
             if (shakeCoroutine != null)
             {
@@ -147,8 +160,24 @@ namespace Sector7.Core
                 }
                 StartCoroutine(InteractionCooldownRoutine());
                 Sector7HUD.Instance?.ShowSubtitle(
-                    $"Bản lề đang lung lay! Cần thêm lực ({requiredInteractions - currentInteractionCount} lần nữa)!", 1.5f);
+                    $"Vô lăng chốt đang quay ({currentInteractionCount}/{requiredInteractions} vòng)! Tiếp tục vặn!", 1.5f);
             }
+        }
+
+        private IEnumerator RotateDogWheelRoutine(float degrees)
+        {
+            if (dogWheel == null) yield break;
+            Quaternion startRot = dogWheel.localRotation;
+            Quaternion targetRot = startRot * Quaternion.Euler(0f, 0f, degrees);
+            float elapsed = 0f;
+            float dur = 0.3f;
+            while (elapsed < dur)
+            {
+                elapsed += Time.deltaTime;
+                dogWheel.localRotation = Quaternion.Slerp(startRot, targetRot, elapsed / dur);
+                yield return null;
+            }
+            dogWheel.localRotation = targetRot;
         }
 
         public void OnHoverEnter() { }

@@ -11,9 +11,9 @@ namespace Sector7.Puzzles.Terminal
     public class AudioLogPlayer : MonoBehaviour, IInteractable
     {
         [Header("Thông tin bản ghi")]
-        [SerializeField] private string logTitle = "Ghi âm nội bộ #09 - Giám đốc Dự án";
+        [SerializeField] private string logTitle = "Nhật ký PDA Khẩn Cấp #07 — Kỹ Thuật Viên Trưởng";
         [TextArea(3, 6)]
-        [SerializeField] private string logTranscript = "[Giám đốc]: Ngân sách quý này đã bị cắt. Không có phụ tùng thay thế cho buồng làm mát Sector 7. Cứ để ca trực của kỹ thuật viên trưởng vận hành bình thường... nếu có sự cố thì bảo hiểm sẽ bồi thường toàn bộ.";
+        [SerializeField] private string logTranscript = "[Kỹ Thuật Viên]: 'Họ đã kích hoạt phong tỏa toàn khu... Nhưng mã ghi đè khẩn cấp là 7429. Bấm 7-4-2-9 trên bàn phím console, đút thẻ từ vào khe tự động, rồi quét vân tay để mở cửa cách ly!'";
 
         [SerializeField] private AudioClip voiceAudioClip;
         [SerializeField] private AudioSource audioSource;

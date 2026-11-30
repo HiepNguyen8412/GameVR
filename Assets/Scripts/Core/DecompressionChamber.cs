@@ -41,6 +41,10 @@ namespace Sector7.Core
         [Tooltip("Cường độ sương mù hóa chất tăng dần mỗi giây")]
         [SerializeField] private float fogIntensityRate = 0.15f;
 
+        [Header("Liên kết thiết bị xả áp xúc giác")]
+        [SerializeField] private DecompressionPurgeLever purgeLever;
+        [SerializeField] private AnalogPressureGauge pressureGauge;
+
         [Header("Camera Shake trong buồng")]
         [SerializeField] private float shakeIntensity = 0.12f;
 
@@ -102,7 +106,9 @@ namespace Sector7.Core
             ParticleSystem ceilingSpray = null,
             AudioSource alarmSource = null,
             AudioClip purgeCountdownClip = null,
-            AudioClip chamberSealClip = null)
+            AudioClip chamberSealClip = null,
+            DecompressionPurgeLever lever = null,
+            AnalogPressureGauge gauge = null)
         {
             if (triggerCollider != null) chamberTrigger = triggerCollider;
             if (doorPanel != null) chamberDoorPanel = doorPanel;
@@ -113,6 +119,36 @@ namespace Sector7.Core
             if (alarmSource != null) purgeAlarmSource = alarmSource;
             if (purgeCountdownClip != null) purgeCountdownSfx = purgeCountdownClip;
             if (chamberSealClip != null) chamberSealSfx = chamberSealClip;
+            if (lever != null) this.purgeLever = lever;
+            if (gauge != null) this.pressureGauge = gauge;
+        }
+
+        public void TriggerManualPurge()
+        {
+            if (pressureGauge != null)
+            {
+                pressureGauge.StartPressureDrop();
+            }
+
+            if (!purgeActivated && !hasEscaped)
+            {
+                purgeActivated = true;
+                OnPurgeActivated?.Invoke();
+
+                if (purgeAlarmSource != null)
+                {
+                    Sector7AudioSynthesizer.PlayLoopOrSynth(purgeAlarmSource, purgeCountdownSfx, Sector7AudioSynthesizer.SoundType.PurgeKlaxon, 0.85f);
+                }
+
+                if (ceilingSprayVfx != null) ceilingSprayVfx.Play();
+                if (chemicalFogVfx != null) chemicalFogVfx.Play();
+
+                Sector7HUD.Instance?.UpdateObjective("Áp suất buồng khử áp đang tụt! Xoay vô lăng chốt cửa bảo trì để thoát!");
+                Sector7GameManager.Instance?.OnProtocolPurgeActivated();
+
+                if (countdownCoroutine == null) countdownCoroutine = StartCoroutine(PurgeCountdownRoutine());
+                if (escalationCoroutine == null) escalationCoroutine = StartCoroutine(PurgeEnvironmentEscalation());
+            }
         }
 
         private FirstPersonController ResolvePlayerController()

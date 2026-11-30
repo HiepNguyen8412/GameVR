@@ -153,6 +153,12 @@ namespace Sector7.EditorTools
             var hud = hudGo.AddComponent<Sector7HUD>();
             hud.SetupReferences(s_decompressionChamber);
 
+            // 16. Facility Automated Emergency Voice Broadcast & Rhythmic Warning Sirens
+            var broadcastGo = new GameObject("Facility_Emergency_Broadcast_System");
+            broadcastGo.transform.SetParent(root.transform);
+            var broadcastComp = broadcastGo.AddComponent<FacilityEmergencyBroadcast>();
+            broadcastComp.Setup(s_emergencyRedLights);
+
             // ── Save scene & register in EditorBuildSettings ─────────
             const string scenePath = "Assets/Scenes/Sector7_Quarantine.unity";
             if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
@@ -1202,6 +1208,129 @@ namespace Sector7.EditorTools
                 LoadAudioClip("Assets/Audio/Power_PlugIn.wav"));
             ps2.SetupReferences(snapPt.transform, sockLedMr, ledR, ledG,
                                  sockLt, sockSparks, sockSrc);
+
+            // ── Crisis Gameplay: Blown Fuse Replacement ─────────────────────
+            var fuseBox = new GameObject("Fuse_Box_Station");
+            fuseBox.transform.SetParent(t, false);
+            fuseBox.transform.localPosition = new Vector3(0.6f, 1.6f, -0.2f);
+            Cube("Fuse_Box_Housing", fuseBox.transform, Vector3.zero, new Vector3(0.25f, 0.35f, 0.15f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            Cube("Fuse_Box_Clips", fuseBox.transform, new Vector3(0f, 0f, 0.08f), new Vector3(0.08f, 0.22f, 0.04f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+
+            var fuseSnap = new GameObject("Fuse_SnapPoint");
+            fuseSnap.transform.SetParent(fuseBox.transform, false);
+            fuseSnap.transform.localPosition = new Vector3(0f, 0f, 0.1f);
+
+            var charredMat = LoadMaterial("Assets/Materials/Mat_PowderCoat_Black.mat");
+            var freshMat = LoadMaterial("Assets/Materials/Mat_Ceramic_Fuse.mat") ?? LoadMaterial("Assets/Materials/Mat_Chrome_PBR.mat");
+
+            // 1. Blown Fuse (stuck in clips initially)
+            var blownFuseGo = CreateAssetModelOrPrimitive(
+                "Assets/Models/Model_Fuse_Blown.obj", PrimitiveType.Cylinder,
+                "Blown_Fuse_Item", fuseSnap.transform, Vector3.zero, Vector3.zero, new Vector3(0.06f, 0.16f, 0.06f),
+                "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            var blownCol = blownFuseGo.AddComponent<CapsuleCollider>();
+            blownCol.height = 0.18f; blownCol.radius = 0.04f;
+            var blownRb = blownFuseGo.AddComponent<Rigidbody>();
+            blownRb.isKinematic = true;
+            var blownItem = blownFuseGo.AddComponent<FuseItem>();
+            blownItem.Setup(true, true, freshMat, charredMat);
+
+            // 2. Fresh Ceramic Fuse (on the battery crate nearby)
+            var freshFuseGo = CreateAssetModelOrPrimitive(
+                "Assets/Models/Model_Fuse.obj", PrimitiveType.Cylinder,
+                "Fresh_Ceramic_Fuse_Item", t, new Vector3(1.5f, 0.65f, 1.2f), new Vector3(0f, 45f, 90f), new Vector3(0.06f, 0.16f, 0.06f),
+                "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            var freshCol = freshFuseGo.AddComponent<CapsuleCollider>();
+            freshCol.height = 0.18f; freshCol.radius = 0.04f;
+            var freshRb = freshFuseGo.AddComponent<Rigidbody>();
+            freshRb.isKinematic = true;
+            var freshItem = freshFuseGo.AddComponent<FuseItem>();
+            freshItem.Setup(false, false, freshMat, charredMat);
+
+            // ── Crisis Gameplay: Pneumatic Latch Lever ──────────────────────
+            var leverGo = new GameObject("Pneumatic_Latch_Lever");
+            leverGo.transform.SetParent(sockGo.transform, false);
+            leverGo.transform.localPosition = new Vector3(0.24f, 0f, 0.08f);
+            Cube("Lever_Mount", leverGo.transform, Vector3.zero, new Vector3(0.05f, 0.1f, 0.05f), "Assets/Materials/Mat_Generator_Panel.mat", false);
+
+            var leverPivot = new GameObject("Lever_Pivot");
+            leverPivot.transform.SetParent(leverGo.transform, false);
+            leverPivot.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            Cube("Lever_Arm", leverPivot.transform, new Vector3(0f, 0.08f, 0f), new Vector3(0.02f, 0.16f, 0.02f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cylinder("Lever_Handle_Knob", leverPivot.transform, new Vector3(0f, 0.16f, 0f), Vector3.zero, new Vector3(0.045f, 0.04f, 0.045f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+
+            var leverCol = leverGo.AddComponent<BoxCollider>();
+            leverCol.size = new Vector3(0.12f, 0.25f, 0.12f);
+            leverCol.center = new Vector3(0f, 0.08f, 0f);
+
+            var ventPS = MakeParticles(leverGo.transform, "Pneumatic_Vent_Sparks", Vector3.zero, new Color(0.8f, 0.9f, 1f), 0f);
+            var vpm = ventPS.main; vpm.loop = false; vpm.playOnAwake = false;
+
+            var latchComp = leverGo.AddComponent<PneumaticLatchLever>();
+            latchComp.Setup(leverPivot.transform, ventPS);
+
+            // ── Crisis Gameplay: Battery Locking Clamp ──────────────────────
+            var clampGo = new GameObject("Battery_Lock_Clamp");
+            clampGo.transform.SetParent(sockGo.transform, false);
+            clampGo.transform.localPosition = new Vector3(0f, 0.16f, 0.08f);
+
+            var clampPivot = new GameObject("Clamp_Pivot");
+            clampPivot.transform.SetParent(clampGo.transform, false);
+            clampPivot.transform.localPosition = Vector3.zero;
+
+            Cube("Clamp_Bar", clampPivot.transform, new Vector3(0f, 0f, 0.06f), new Vector3(0.36f, 0.035f, 0.04f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+            Cube("Clamp_Handle", clampPivot.transform, new Vector3(0.18f, 0f, 0.10f), new Vector3(0.04f, 0.04f, 0.10f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+
+            var clampCol = clampGo.AddComponent<BoxCollider>();
+            clampCol.size = new Vector3(0.4f, 0.1f, 0.2f);
+            clampCol.center = new Vector3(0f, 0f, 0.06f);
+
+            var clampComp = clampGo.AddComponent<BatteryClamp>();
+            clampComp.Setup(clampPivot.transform);
+
+            // ── Crisis Gameplay: Generator Exhaust Smoke ────────────────────
+            var exhaustSmoke = MakeParticles(t, "Generator_Exhaust_Smoke",
+                new Vector3(0f, 2.2f, 0f), new Color(0.25f, 0.25f, 0.28f, 0.7f), 0f);
+            var esMain = exhaustSmoke.main;
+            esMain.loop = true; esMain.playOnAwake = false;
+            esMain.startSize = 0.4f; esMain.startLifetime = 2.5f; esMain.startSpeed = 1.2f;
+            var esShape = exhaustSmoke.shape;
+            esShape.shapeType = ParticleSystemShapeType.Cone;
+            esShape.angle = 15f;
+
+            // ── Crisis Gameplay: Heavy High-Voltage Knife Switch ────────────
+            var switchGo = new GameObject("Heavy_Knife_Switch");
+            switchGo.transform.SetParent(t, false);
+            switchGo.transform.localPosition = new Vector3(-0.6f, 1.25f, 0f);
+
+            CreateAssetModelOrPrimitive(
+                "Assets/Models/Model_KnifeSwitch.obj", PrimitiveType.Cube,
+                "KnifeSwitch_Mesh", switchGo.transform, Vector3.zero, Vector3.zero, new Vector3(0.3f, 0.35f, 0.2f),
+                "Assets/Materials/Mat_Generator_Panel.mat", false);
+
+            var bladePivot = new GameObject("Blade_Pivot");
+            bladePivot.transform.SetParent(switchGo.transform, false);
+            bladePivot.transform.localPosition = new Vector3(0f, -0.05f, 0.06f);
+
+            Cube("Switch_Blade_L", bladePivot.transform, new Vector3(-0.06f, 0.1f, 0f), new Vector3(0.015f, 0.20f, 0.02f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cube("Switch_Blade_R", bladePivot.transform, new Vector3( 0.06f, 0.1f, 0f), new Vector3(0.015f, 0.20f, 0.02f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+            Cylinder("Switch_Crossbar", bladePivot.transform, new Vector3(0f, 0.19f, 0f), new Vector3(0, 0, 90f), new Vector3(0.03f, 0.16f, 0.03f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+            Cylinder("Switch_Handle_Red", bladePivot.transform, new Vector3(0f, 0.25f, 0f), Vector3.zero, new Vector3(0.04f, 0.10f, 0.04f), "Assets/Materials/Mat_LED_Red.mat", false);
+
+            var switchCol = switchGo.AddComponent<BoxCollider>();
+            switchCol.size = new Vector3(0.35f, 0.45f, 0.25f);
+            switchCol.center = new Vector3(0f, 0.08f, 0.08f);
+
+            var arcSparks = MakeParticles(switchGo.transform, "KnifeSwitch_ArcSparks", new Vector3(0f, 0.08f, 0.08f), new Color(0.4f, 0.8f, 1f), 0f);
+            var asm = arcSparks.main; asm.loop = false; asm.playOnAwake = false;
+
+            var arcFlashLt = AddPointLight(switchGo.transform, new Vector3(0f, 0.12f, 0.12f), new Color(0.4f, 0.8f, 1f), 0f, 4f, "Arc_Flash_Light");
+
+            var knifeSwitchComp = switchGo.AddComponent<KnifeSwitch>();
+            knifeSwitchComp.Setup(bladePivot.transform, ps2, arcSparks, arcFlashLt, exhaustSmoke);
+
+            // Link all crisis components to PowerSocket
+            ps2.LinkCrisisMechanisms(blownItem, fuseSnap.transform, latchComp, clampComp, knifeSwitchComp);
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -1318,6 +1447,15 @@ namespace Sector7.EditorTools
                                              new Color(0.5f,0.8f,1f,0.8f), 0f);
             var csm = coolSteamPS.main; csm.loop = false; csm.playOnAwake = false;
 
+            // ── Crisis Freezing Fog & Cryo Flash VFX ─────────────────────────
+            var freezeFogPS = MakeParticles(exGo.transform, "Coolant_FreezingFog_VFX",
+                new Vector3(0, 0.1f, 0f), new Color(0.7f, 0.9f, 1f, 0.6f), 0f);
+            var ffm = freezeFogPS.main; ffm.loop = false; ffm.playOnAwake = false;
+            ffm.startSize = 0.8f; ffm.startLifetime = 3.5f; ffm.startSpeed = 0.8f;
+            var ffShape = freezeFogPS.shape; ffShape.shapeType = ParticleSystemShapeType.Box; ffShape.scale = new Vector3(3f, 0.1f, 3f);
+
+            var cryoFlashLt = AddPointLight(exGo.transform, new Vector3(0, 1.2f, 0.5f), new Color(0.2f, 0.9f, 1.0f), 0f, 6.0f, "Cryo_IceFlash_Light");
+
             var sensorLtGo = new GameObject("Sensor_Glow_Light");
             sensorLtGo.transform.SetParent(exGo.transform, false);
             sensorLtGo.transform.localPosition = new Vector3(0,1.2f,0.3f);
@@ -1340,7 +1478,55 @@ namespace Sector7.EditorTools
             var receiver = exGo.AddComponent<LaserReceiver>();
             receiver.SetupReferences(
                 indGo.GetComponent<MeshRenderer>(),
-                ledRed, ledGreen, sensorLt, coolSteamPS, exSrc);
+                ledRed, ledGreen, sensorLt, coolSteamPS, exSrc, freezeFogPS, cryoFlashLt);
+
+            // ── Crisis Gameplay: Ruptured Steam Pipe Hazard & Shutoff Valve ───
+            var steamHazardGo = new GameObject("Ruptured_Steam_Pipe_Hazard");
+            steamHazardGo.transform.SetParent(t, false);
+            steamHazardGo.transform.position = new Vector3(-2.5f, 1.4f, 4.5f);
+
+            // Ruptured pipe manifold
+            Pipe("Ruptured_Steam_Manifold", steamHazardGo.transform, new Vector3(-0.6f, 0f, 0f), new Vector3(0.6f, 0f, 0f), 0.12f, "Assets/Materials/Mat_Industrial_Rubber.mat", false);
+            Cylinder("Steam_Fracture_Flange", steamHazardGo.transform, Vector3.zero, new Vector3(0, 0, 90f), new Vector3(0.18f, 0.06f, 0.18f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+
+            // Scalding steam jet particle system
+            var steamJetPS = MakeParticles(steamHazardGo.transform, "Steam_Jet_Particles",
+                new Vector3(0f, 0f, 0.05f), new Color(0.95f, 0.95f, 0.98f, 0.8f), 0f);
+            var sjm = steamJetPS.main; sjm.loop = true; sjm.playOnAwake = true;
+            sjm.startSize = 0.5f; sjm.startSpeed = 3.5f; sjm.startLifetime = 1.2f;
+            var sjShape = steamJetPS.shape; sjShape.shapeType = ParticleSystemShapeType.Cone; sjShape.angle = 20f;
+            steamJetPS.transform.localEulerAngles = new Vector3(0f, 180f, 0f);
+
+            var hazardCol = steamHazardGo.AddComponent<BoxCollider>();
+            hazardCol.size = new Vector3(1.2f, 1.2f, 2.0f);
+            hazardCol.center = new Vector3(0f, 0f, -0.8f);
+            hazardCol.isTrigger = true;
+
+            var steamLt = AddPointLight(steamHazardGo.transform, new Vector3(0f, 0f, -0.4f), new Color(1f, 0.5f, 0.1f), 1.5f, 3.5f, "Steam_Hazard_Light");
+
+            // Red Handwheel Valve (3 rotations required to shut off)
+            var valveGo = new GameObject("Steam_Shutoff_Valve");
+            valveGo.transform.SetParent(steamHazardGo.transform, false);
+            valveGo.transform.localPosition = new Vector3(0.35f, 0f, 0f);
+
+            Cylinder("Valve_Stem", valveGo.transform, Vector3.zero, new Vector3(0, 0, 90f), new Vector3(0.04f, 0.15f, 0.04f), "Assets/Materials/Mat_Brass_PBR.mat", false);
+
+            var wheelPivot = new GameObject("Wheel_Pivot");
+            wheelPivot.transform.SetParent(valveGo.transform, false);
+            wheelPivot.transform.localPosition = new Vector3(0.12f, 0f, 0f);
+            wheelPivot.transform.localEulerAngles = new Vector3(0f, 90f, 0f);
+
+            CreateAssetModelOrPrimitive(
+                "Assets/Models/Model_SteamValve.obj", PrimitiveType.Cylinder,
+                "Valve_Wheel_Model", wheelPivot.transform, Vector3.zero, Vector3.zero, new Vector3(0.28f, 0.04f, 0.28f),
+                "Assets/Materials/Mat_LED_Red.mat", false);
+
+            var valveCol = valveGo.AddComponent<SphereCollider>();
+            valveCol.radius = 0.28f;
+            valveCol.center = new Vector3(0.12f, 0f, 0f);
+
+            var steamValve = valveGo.AddComponent<SteamLeakValve>();
+            steamValve.Setup(wheelPivot.transform, steamJetPS, hazardCol, steamLt);
         }
 
         static void BuildReflector(Transform parent, string goName,
@@ -1525,7 +1711,7 @@ namespace Sector7.EditorTools
             kcCol.size = new Vector3(0.3f,0.15f,0.2f);
             kcGo.AddComponent<KeycardItem>();
 
-            // AudioLog on desk
+            // AudioLog on desk (contains emergency override passcode 7429)
             var alGo = CreateAssetModelOrPrimitive(
                 "Assets/Models/Model_AudioLog.obj", PrimitiveType.Cube,
                 "AudioLog_Device", t,
@@ -1533,6 +1719,92 @@ namespace Sector7.EditorTools
                 new Vector3(0.12f,0.06f,0.08f),
                 null, false);
             var alCol = alGo.AddComponent<BoxCollider>();
+            alCol.size = new Vector3(0.25f,0.15f,0.2f);
+            alGo.AddComponent<AudioLogPlayer>();
+
+            // ── Crisis Gameplay: 3D Tactile Keypad Console ──────────────────
+            var keypadGo = new GameObject("Tactile_3D_Keypad_Console");
+            keypadGo.transform.SetParent(t, false);
+            keypadGo.transform.localPosition = new Vector3(0.22f, 1.05f, -0.22f);
+
+            CreateAssetModelOrPrimitive(
+                "Assets/Models/Model_KeypadConsole.obj", PrimitiveType.Cube,
+                "Keypad_Housing", keypadGo.transform, Vector3.zero, Vector3.zero, new Vector3(0.24f, 0.08f, 0.22f),
+                "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+
+            var readoutGo = new GameObject("Keypad_LED_Readout");
+            readoutGo.transform.SetParent(keypadGo.transform, false);
+            readoutGo.transform.localPosition = new Vector3(0f, 0.06f, 0.07f);
+            readoutGo.transform.localEulerAngles = new Vector3(45f, 0f, 0f);
+            readoutGo.transform.localScale = Vector3.one * 0.02f;
+            var readoutTm = readoutGo.AddComponent<TextMesh>();
+            readoutTm.text = "[ _ _ _ _ ]";
+            readoutTm.fontSize = 24;
+            readoutTm.color = Color.green;
+            readoutTm.anchor = TextAnchor.MiddleCenter;
+
+            var keypadLed = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            keypadLed.name = "Keypad_Status_LED";
+            Object.DestroyImmediate(keypadLed.GetComponent<Collider>());
+            keypadLed.transform.SetParent(keypadGo.transform, false);
+            keypadLed.transform.localPosition = new Vector3(0.09f, 0.06f, 0.07f);
+            keypadLed.transform.localScale = Vector3.one * 0.025f;
+            var ledMatGreen = LoadMaterial("Assets/Materials/Mat_LED_Green.mat");
+            var ledMatRed = LoadMaterial("Assets/Materials/Mat_LED_Red.mat");
+            var ledMatAmber = LoadMaterial("Assets/Materials/Mat_Hazard_Yellow.mat");
+            if (ledMatAmber) keypadLed.GetComponent<MeshRenderer>().sharedMaterial = ledMatAmber;
+
+            var keypadCol = keypadGo.AddComponent<BoxCollider>();
+            keypadCol.size = new Vector3(0.25f, 0.12f, 0.24f);
+
+            var keypadComp = keypadGo.AddComponent<SecurityKeypadConsole>();
+            keypadComp.Setup(readoutTm, keypadLed.GetComponent<MeshRenderer>(), ledMatAmber, ledMatGreen, ledMatRed);
+
+            // ── Crisis Gameplay: Motorized Keycard Slot ─────────────────────
+            var slotGo = new GameObject("Motorized_Keycard_Slot");
+            slotGo.transform.SetParent(t, false);
+            slotGo.transform.localPosition = new Vector3(0.46f, 1.06f, -0.06f);
+
+            var internalCard = CreateAssetModelOrPrimitive(
+                "Assets/Models/Model_Keycard.obj", PrimitiveType.Cube,
+                "Internal_Slotted_Card", slotGo.transform, Vector3.zero, Vector3.zero, new Vector3(0.12f, 0.015f, 0.075f),
+                "Assets/Materials/Mat_Keycard.mat", false);
+
+            var slotCol = slotGo.AddComponent<BoxCollider>();
+            slotCol.size = new Vector3(0.18f, 0.12f, 0.18f);
+
+            var slotLed = Cylinder("Slot_Status_LED", slotGo.transform, new Vector3(0.06f, 0.04f, 0f), Vector3.zero, new Vector3(0.015f, 0.015f, 0.015f), "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+            var slotLt = AddPointLight(slotGo.transform, new Vector3(0f, 0.05f, 0f), new Color(1f, 0.6f, 0.1f), 0.6f, 1.2f, "Slot_Light");
+
+            var motorizedComp = slotGo.AddComponent<MotorizedKeycardSlot>();
+            motorizedComp.Setup(internalCard.transform, slotLed.GetComponent<MeshRenderer>(), ledMatAmber, ledMatGreen, slotLt);
+
+            // ── Crisis Gameplay: Biometric Thumbprint Scanner ───────────────
+            var scannerGo = new GameObject("Optical_Thumbprint_Scanner");
+            scannerGo.transform.SetParent(t, false);
+            scannerGo.transform.localPosition = new Vector3(-0.35f, 1.03f, -0.15f);
+
+            Cube("Scanner_Housing", scannerGo.transform, Vector3.zero, new Vector3(0.14f, 0.04f, 0.16f), "Assets/Materials/Mat_PowderCoat_Black.mat", false);
+
+            var glassPad = Cube("Scanner_Glass_Pad", scannerGo.transform, new Vector3(0f, 0.022f, 0f), new Vector3(0.09f, 0.005f, 0.11f), "Assets/Materials/Mat_Computer_Screen.mat", false);
+
+            var scanLine = Cube("Scanner_Laser_Bar", glassPad.transform, new Vector3(0f, 0.01f, 0f), new Vector3(0.085f, 0.004f, 0.01f), "Assets/Materials/Mat_Laser_Beam.mat", false);
+
+            var scanLt = AddPointLight(scannerGo.transform, new Vector3(0f, 0.06f, 0f), Color.cyan, 0.8f, 1.5f, "Scanner_Glow_Light");
+
+            var scanCol = scannerGo.AddComponent<BoxCollider>();
+            scanCol.size = new Vector3(0.16f, 0.08f, 0.18f);
+
+            var thumbComp = scannerGo.AddComponent<ThumbprintScanner>();
+            thumbComp.Setup(scanLine.transform, glassPad.GetComponent<MeshRenderer>(), scanLt,
+                LoadMaterial("Assets/Materials/Mat_Computer_Screen.mat"),
+                LoadMaterial("Assets/Materials/Mat_Laser_Beam.mat"),
+                ledMatGreen,
+                null,
+                keypadComp,
+                motorizedComp);
+
+            secTerm.LinkTactilePeripherals(keypadComp, motorizedComp, thumbComp);
             alCol.size = new Vector3(0.25f,0.15f,0.2f);
             alGo.AddComponent<AudioLogPlayer>();
 
@@ -1702,6 +1974,63 @@ namespace Sector7.EditorTools
 
             var decomp = trigGo.AddComponent<DecompressionChamber>();
             var sealClosedLocalPos = new Vector3(0f,1.9f,3.25f);
+
+            // ── Crisis Gameplay: Decompression Purge Lever ──────────────────
+            var purgeLeverGo = new GameObject("Decompression_Purge_Lever");
+            purgeLeverGo.transform.SetParent(t, false);
+            purgeLeverGo.transform.localPosition = new Vector3(2.5f, 1.5f, 3.45f);
+
+            Cube("Purge_Lever_Backplate", purgeLeverGo.transform, Vector3.zero, new Vector3(0.28f, 0.40f, 0.05f), "Assets/Materials/Mat_Hazard_Stripes.mat", false);
+
+            var purgeArm = new GameObject("Purge_Arm_Pivot");
+            purgeArm.transform.SetParent(purgeLeverGo.transform, false);
+            purgeArm.transform.localPosition = new Vector3(0f, 0.05f, 0.04f);
+
+            Cube("Purge_Handle_Shaft", purgeArm.transform, new Vector3(0f, 0.10f, 0f), new Vector3(0.03f, 0.20f, 0.03f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            Cylinder("Purge_Grip", purgeArm.transform, new Vector3(0f, 0.20f, 0f), Vector3.zero, new Vector3(0.05f, 0.05f, 0.05f), "Assets/Materials/Mat_LED_Red.mat", false);
+
+            var purgeCol = purgeLeverGo.AddComponent<BoxCollider>();
+            purgeCol.size = new Vector3(0.3f, 0.45f, 0.25f);
+            purgeCol.center = new Vector3(0f, 0.1f, 0.1f);
+
+            var ventBurstPS = MakeParticles(purgeLeverGo.transform, "Purge_Vent_Burst", new Vector3(0f, 0.25f, 0f), new Color(0.9f, 0.95f, 1f), 0f);
+            var vbm = ventBurstPS.main; vbm.loop = false; vbm.playOnAwake = false;
+
+            var purgeLeverComp = purgeLeverGo.AddComponent<DecompressionPurgeLever>();
+            purgeLeverComp.Setup(purgeArm.transform, decomp, ventBurstPS);
+
+            // ── Crisis Gameplay: Analog Pressure Gauge ──────────────────────
+            var gaugeGo = new GameObject("Analog_Pressure_Gauge");
+            gaugeGo.transform.SetParent(t, false);
+            gaugeGo.transform.localPosition = new Vector3(2.0f, 1.5f, 3.45f);
+
+            Cylinder("Gauge_Bezel", gaugeGo.transform, Vector3.zero, new Vector3(90f, 0, 0), new Vector3(0.24f, 0.03f, 0.24f), "Assets/Materials/Mat_Chrome_PBR.mat", false);
+            var dialFace = Cylinder("Gauge_Face", gaugeGo.transform, new Vector3(0, 0, -0.018f), new Vector3(90f, 0, 0), new Vector3(0.22f, 0.01f, 0.22f), "Assets/Materials/Mat_GaugeDial_PBR.mat", false);
+
+            var needlePivot = new GameObject("Needle_Pivot");
+            needlePivot.transform.SetParent(gaugeGo.transform, false);
+            needlePivot.transform.localPosition = new Vector3(0, 0, -0.025f);
+
+            Cube("Needle_Pointer", needlePivot.transform, new Vector3(0, 0.06f, 0), new Vector3(0.008f, 0.11f, 0.004f), "Assets/Materials/Mat_LED_Red.mat", false);
+
+            var gaugeLt = AddPointLight(gaugeGo.transform, new Vector3(0, 0, -0.1f), Color.white, 0.8f, 1.5f, "Gauge_Dial_Light");
+
+            var gaugeComp = gaugeGo.AddComponent<AnalogPressureGauge>();
+            gaugeComp.Setup(needlePivot.transform, dialFace.GetComponent<MeshRenderer>(),
+                LoadMaterial("Assets/Materials/Mat_GaugeDial_PBR.mat"),
+                LoadMaterial("Assets/Materials/Mat_LED_Red.mat"),
+                gaugeLt);
+
+            // ── Crisis Gameplay: Hatch Dog Wheel ────────────────────────────
+            var dogWheelGo = new GameObject("Hatch_Dog_Wheel");
+            dogWheelGo.transform.SetParent(hatchGo.transform, false);
+            dogWheelGo.transform.localPosition = new Vector3(0f, 0f, 0.16f);
+
+            CreateAssetModelOrPrimitive(
+                "Assets/Models/Model_SteamValve.obj", PrimitiveType.Cylinder,
+                "Dog_Wheel_Mesh", dogWheelGo.transform, Vector3.zero, Vector3.zero, new Vector3(0.35f, 0.05f, 0.35f),
+                "Assets/Materials/Mat_Hazard_Yellow.mat", false);
+
             decomp.SetupReferences(
                 trigCol,
                 sealDoor.transform,
@@ -1711,7 +2040,9 @@ namespace Sector7.EditorTools
                 ceilSprayPS,
                 purgeAlarmSrc,
                 LoadAudioClip("Assets/Audio/Purge_Klaxon.wav"),
-                LoadAudioClip("Assets/Audio/Alarm_Siren.wav"));
+                LoadAudioClip("Assets/Audio/Alarm_Siren.wav"),
+                purgeLeverComp,
+                gaugeComp);
 
             var emergHatch = hatchGo.AddComponent<EmergencyHatch>();
             emergHatch.SetupReferences(
@@ -1722,7 +2053,9 @@ namespace Sector7.EditorTools
                 escLt,
                 dustPS,
                 decomp,
-                hatchSrc);
+                hatchSrc,
+                dogWheelGo.transform,
+                gaugeComp);
 
             return decomp;
         }
@@ -1759,6 +2092,7 @@ namespace Sector7.EditorTools
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 75f; cam.nearClipPlane = 0.1f; cam.farClipPlane = 300f;
             camGo.AddComponent<AudioListener>();
+            camGo.AddComponent<Sector7.Core.Sector7PostProcessing>();
             s_cameraTransform = camGo.transform;
 
             fpc.SetupCameraPivot(pivotGo.transform);

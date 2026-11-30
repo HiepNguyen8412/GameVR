@@ -14,7 +14,7 @@ namespace Sector7.EditorTools
     public static class Sector7VisualVerifier
     {
         private const string ScenePath = "Assets/Scenes/Sector7_Quarantine.unity";
-        private const string OutputDir = @"C:\Users\strea\.gemini\antigravity\brain\bed9a051-1971-4167-9da1-304107f93241";
+        private const string OutputDir = @"C:\Users\strea\.gemini\antigravity\brain\63c9b5b5-a8f6-4186-a44c-9a7fbd438d3d";
         private const int ImgWidth = 1920;
         private const int ImgHeight = 1080;
 
@@ -361,6 +361,7 @@ namespace Sector7.EditorTools
             cam.farClipPlane = 200f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = bg ?? new Color(0.06f, 0.08f, 0.11f, 1f);
+            camGo.AddComponent<Sector7.Core.Sector7PostProcessing>();
             return cam;
         }
 
@@ -376,10 +377,38 @@ namespace Sector7.EditorTools
             {
                 cam.targetTexture = rt;
                 cam.Render();
-                RenderTexture.active = rt;
-                tex.ReadPixels(new Rect(0, 0, ImgWidth, ImgHeight), 0, 0);
+
+                var pp = cam.GetComponent<Sector7.Core.Sector7PostProcessing>();
+                if (pp != null)
+                {
+                    RenderTexture processedRt = RenderTexture.GetTemporary(ImgWidth, ImgHeight, 24, RenderTextureFormat.ARGB32);
+                    try
+                    {
+                        pp.Process(rt, processedRt);
+                        RenderTexture.active = processedRt;
+                        tex.ReadPixels(new Rect(0, 0, ImgWidth, ImgHeight), 0, 0);
+                    }
+                    finally
+                    {
+                        RenderTexture.ReleaseTemporary(processedRt);
+                    }
+                }
+                else
+                {
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, ImgWidth, ImgHeight), 0, 0);
+                }
+
                 tex.Apply();
-                File.WriteAllBytes(filePath, tex.EncodeToPNG());
+                byte[] pngBytes = tex.EncodeToPNG();
+                File.WriteAllBytes(filePath, pngBytes);
+                try
+                {
+                    const string convDir = @"C:\Users\strea\.gemini\antigravity\brain\b1d4eb04-984a-4fa7-83c1-64e0127a8fa2";
+                    Directory.CreateDirectory(convDir);
+                    File.WriteAllBytes(Path.Combine(convDir, Path.GetFileName(filePath)), pngBytes);
+                }
+                catch { }
             }
             finally
             {

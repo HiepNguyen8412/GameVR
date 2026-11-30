@@ -25,7 +25,15 @@ namespace Sector7.Core
             RadioChime,             // Tiếng chuông đài truyền thanh trước khi AI nói
             MetalCreak,             // Tiếng kim loại rít khi cạy cửa bảo trì
             HatchBurst,             // Tiếng nắp cửa bảo trì bật tung
-            PowerPlugIn             // Tiếng xẹt điện khi cắm pin vào socket
+            PowerPlugIn,            // Tiếng xẹt điện khi cắm pin vào socket
+            SteamHiss,              // Tiếng xì hơi nước áp suất cao bỏng rát
+            PneumaticHiss,          // Tiếng xả khí nén cần gạt cơ khí
+            KnifeSwitchSnap,        // Tiếng đóng cầu dao cao thế và phóng hồ quang
+            GeneratorTurbineStart,  // Tiếng động cơ máy phát điện gầm rú khởi động
+            ValveRatcheting,        // Tiếng xoay vô lăng van kim loại răng cóc
+            BiometricScan,          // Tiếng quét laser dấu vân tay sinh trắc học
+            PressureDrop,           // Tiếng tụt áp suất buồng khí
+            FacilitySirenPulse      // Tiếng còi xung nhịp cảnh báo cơ sở nguy cấp
         }
 
         private const int SAMPLE_RATE = 44100;
@@ -174,6 +182,69 @@ namespace Sector7.Core
                         float spark = (UnityEngine.Random.value * 2f - 1f) * 0.5f;
                         float powerRise = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(60f, 240f, t / dur) * t);
                         return (spark + powerRise) * decay * 0.7f;
+                    });
+
+                case SoundType.SteamHiss:
+                    return GenerateTone("Synth_SteamHiss", 1.5f, (t, dur) => {
+                        float noise = (UnityEngine.Random.value * 2f - 1f);
+                        float flutter = 0.8f + 0.2f * Mathf.Sin(2f * Mathf.PI * 25f * t);
+                        return noise * flutter * 0.6f;
+                    });
+
+                case SoundType.PneumaticHiss:
+                    return GenerateTone("Synth_PneumaticHiss", 0.65f, (t, dur) => {
+                        float decay = Mathf.Exp(-t * 5.5f);
+                        float hiss = (UnityEngine.Random.value * 2f - 1f) * 0.65f;
+                        float clank = (t < 0.1f) ? Mathf.Sin(2f * Mathf.PI * 350f * t) * 0.4f : 0f;
+                        return (hiss + clank) * decay;
+                    });
+
+                case SoundType.KnifeSwitchSnap:
+                    return GenerateTone("Synth_KnifeSwitchSnap", 0.9f, (t, dur) => {
+                        float decay = Mathf.Exp(-t * 8f);
+                        float slap = Mathf.Sin(2f * Mathf.PI * 180f * t) * 0.6f;
+                        float arcSpark = (UnityEngine.Random.value * 2f - 1f) * (t < 0.4f ? 0.75f : 0.1f);
+                        float buzz = Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.5f;
+                        return (slap + arcSpark + buzz) * decay;
+                    });
+
+                case SoundType.GeneratorTurbineStart:
+                    return GenerateTone("Synth_GeneratorTurbineStart", 3.0f, (t, dur) => {
+                        float speed = Mathf.Clamp01(t / 2.0f);
+                        float hum = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(40f, 150f, speed) * t) * 0.45f;
+                        float chug = Mathf.Sin(2f * Mathf.PI * 14f * t) * (1f - speed * 0.5f) * 0.35f;
+                        float exhaust = (UnityEngine.Random.value * 2f - 1f) * 0.25f;
+                        return (hum + chug + exhaust) * Mathf.Clamp01(t * 3f);
+                    });
+
+                case SoundType.ValveRatcheting:
+                    return GenerateTone("Synth_ValveRatcheting", 0.4f, (t, dur) => {
+                        float decay = Mathf.Exp(-t * 12f);
+                        float squeak = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(600f, 400f, t / dur) * t) * 0.5f;
+                        float click = (t < 0.05f) ? (UnityEngine.Random.value * 2f - 1f) * 0.6f : 0f;
+                        return (squeak + click) * decay;
+                    });
+
+                case SoundType.BiometricScan:
+                    return GenerateTone("Synth_BiometricScan", 0.8f, (t, dur) => {
+                        float sweep = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(500f, 1200f, t / dur) * t) * 0.35f;
+                        float pulse = (t > 0.6f) ? Mathf.Sin(2f * Mathf.PI * 1400f * t) * 0.5f : 0f;
+                        return sweep + pulse;
+                    });
+
+                case SoundType.PressureDrop:
+                    return GenerateTone("Synth_PressureDrop", 1.8f, (t, dur) => {
+                        float decay = Mathf.Clamp01(1f - t / dur);
+                        float hiss = (UnityEngine.Random.value * 2f - 1f) * decay * 0.5f;
+                        float whistle = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(800f, 200f, t / dur) * t) * 0.25f * decay;
+                        return hiss + whistle;
+                    });
+
+                case SoundType.FacilitySirenPulse:
+                    return GenerateTone("Synth_FacilitySirenPulse", 1.4f, (t, dur) => {
+                        float tone = (t % 0.7f < 0.35f) ? 580f : 440f;
+                        float warble = Mathf.Sin(2f * Mathf.PI * 8f * t) * 30f;
+                        return Mathf.Sin(2f * Mathf.PI * (tone + warble) * t) * 0.5f;
                     });
 
                 default:
